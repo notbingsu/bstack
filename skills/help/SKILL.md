@@ -26,6 +26,7 @@ The user is stuck or unsure. Find out where the run actually is, say what is wro
 | `NOT A GIT REPO` | The scripts need git for diffs, branches and PRs. | `git init`, add `.env*`, `.venv/`, caches to `.gitignore`, make a first commit. |
 | `start-item.sh`: "working tree has changes that are not this item's" | Uncommitted files from before the item. | Commit or `git stash -u` them. Only `ROADMAP.md` may be dirty. |
 | `start-item.sh`: "on bstack/…" | A previous item's branch is still checked out. | After its PR is merged: `git switch <base> && git pull --ff-only`. |
+| `roadmap.py lint` says `ROADMAP.md not found` | First use, nothing is set up yet. | Run `/bstack:run-roadmap`. It surveys the repo and creates the roadmap, then stops for you to read it. |
 | `roadmap.py lint` prints errors | A hand edit or a skipped step broke the roadmap. | Fix the line each error names. "earlier item is not done" means an item ran out of order. |
 | `REFUSED: … cannot go X -> Y` | A status move that is not allowed. | Use a legal move. `todo`→`doing`\|`blocked`, `doing`→`review`\|`blocked`\|`todo`, `review`→`done`\|`todo`\|`blocked`, `blocked`→`todo`. |
 | `open-pr.sh`: "must be 'review'" | The item is still `doing`. | `roadmap.py set <id> status review`, then run it again. |

@@ -1,6 +1,6 @@
 # Roadmap
 
-<!-- Copy to your project root. Items run top to bottom. The agent works the first item that is not done and records progress on the item itself. Parked is never worked. Format rules: the run-roadmap skill. -->
+<!-- Items run top to bottom. The agent works the first item that is not done and records progress on the item itself. Parked is never worked. Format rules: the run-roadmap skill. -->
 
 ## Goal
 
@@ -9,7 +9,8 @@ One or two sentences: what this project is and what "finished" looks like.
 ## Constraints
 
 - Review: human   <!-- human | auto (auto is reserved, not built yet) -->
-- Stack, platforms, and anything off limits.
+
+<!-- Keys: Review, Stack, Check (one command each, run by the verifier), Never run, Never read, Override, Note. The builder and verifier read this section before they act. Edit it freely. -->
 
 ## Items
 

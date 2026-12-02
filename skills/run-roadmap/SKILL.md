@@ -5,9 +5,18 @@ description: Work through a linear ROADMAP.md one item at a time. A builder make
 
 # Run roadmap
 
-Read `ROADMAP.md` in the current directory (or the path given). If none exists, tell the human to copy `templates/ROADMAP.md` from this plugin, and stop.
+Read `ROADMAP.md` in the current directory (or the path given). If none exists, this is first use: follow **First use** below.
 
 You are the orchestrator. You do not write code or run verification yourself. You brief the agents and report.
+
+## First use
+
+When there is no `ROADMAP.md`, set the project up. bstack does not change per repo, so everything repo-specific goes into the Constraints of a new roadmap, written from facts about the repo.
+
+1. Spawn `bstack:initializer` with the plugin path. If you know what the project is, include it as the goal.
+2. If it replies `NEEDS GOAL`, the repo is empty. Ask the human one question, what they are building in one line, then spawn it again with that line.
+3. Show the human its reply verbatim, in particular the Constraints it wrote and the `Please check` list. The `Never run` and `Never read` lines protect real accounts and secrets, so ask the human to read them.
+4. Stop. There are no items yet. Tell the human to add the first item, or to fix the Constraints, and then run this skill again. Do not start any work and do not commit the new file.
 
 ## State lives on the items
 
@@ -62,9 +71,9 @@ Ids: `[3]` is an item. If it is too big for one build, it is split into parts `[
 1. Size it. If you expect more than 500 changed lines excluding tests, split it first: `roadmap.py split <id> "<title>" "<done when>" "<title>" "<done when>"` (two or more parts). The parent becomes a container, loses its own Status, Base and PR, and gets a note. Then take the first part. Only an unstarted (`todo`) or in-progress (`doing`) item can be split.
 2. Run `scripts/start-item.sh <id>` from the project root. It refuses unless the tree is clean (only `ROADMAP.md` may be dirty). It creates `bstack/<id>-<slug>`, or switches to that branch if it already exists. Then re-read `ROADMAP.md`, because an existing branch has the item's latest state. For a new branch, `set <id> base "<branch> @ <sha>"`, then `set <id> status doing`.
 3. Restate its `Done when` in one line.
-4. Spawn `bstack:builder`. Brief it with the item id, the exact heading, the file scope, any review comments from `Notes`, and the path to `skills/taste/SKILL.md`. Do not mention verification rules to it.
+4. Spawn `bstack:builder`. Brief it with the item id, the exact heading, the file scope, any review comments from `Notes`, the path to `skills/taste/SKILL.md`, and a pointer to the Constraints section of `ROADMAP.md`. Do not mention verification rules to it.
 5. If the builder says the item needs splitting, go back to step 1. Otherwise run `scripts/snapshot-build.sh <id>`. It records which files the build touched in `.bstack/evidence/<id>/files.txt`. Only those files are committed.
-6. Spawn a fresh `bstack:verifier`. Brief it with the item id, the base SHA, the diff scope, and the path to `skills/verify/SKILL.md`. Do not paste the builder's report into the brief or say what the builder intended.
+6. Spawn a fresh `bstack:verifier`. Brief it with the item id, the base SHA, the diff scope, the path to `skills/verify/SKILL.md`, and a pointer to the Constraints section of `ROADMAP.md`. Do not paste the builder's report into the brief or say what the builder intended.
 7. Verdict FAIL: send the item back to a fresh builder with the original brief and the verifier's findings. After 3 rounds on the same predicate, set `blocked`, write why in `Notes`, and stop. A size failure (R7) means split it, not retry: tell the human, move the oversized work aside with `git stash -u` (never discard it), switch back to the base branch, split the item, and start the first part.
 8. Verdict PASS or INCONCLUSIVE: **open the PR. This is the final step of every item.** Run `set <id> status review` first, so the status ships in the PR. Then run `scripts/open-pr.sh <id>` with `BASE_BRANCH` set to the branch in `Base`. It checks the report and verification file, refuses on a FAIL verdict or a possible secret, commits only the files in `files.txt`, the report, the evidence and `ROADMAP.md`, pushes, opens the PR, then records the PR URL on the item in a second commit on the same PR. Anything else dirty is listed in a warning and left uncommitted. Tell the human about it.
 

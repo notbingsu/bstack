@@ -32,9 +32,9 @@ A script that exits 2 could not run, for example outside a git repo. Report it a
 Run every method that applies. List each one that does not apply as `n/a: reason`. List one that applies but could not run as `not run: reason`. Never leave a method out silently.
 
 - **M1 Rules.** Run each rule's command. Run R9 last, after your verification file is written.
-- **M2 Tests.** Run the project's own test command, found in `package.json`, `Makefile`, `pyproject.toml`, or the README. If none exists, report `not run: no test command found`.
+- **M2 Checks.** Run each `Check:` line in the Constraints of `ROADMAP.md`, exactly as written, and nothing else. These are the project's tests, lint and type checks. If there are none, report `not run: no Check lines in Constraints`. Do not hunt for other commands.
 - **M3 Item check.** Run the roadmap item's own `Verify:` command if it has one.
-- **M4 Real behavior.** Exercise the change the way a user would. CLI: run it. API: curl it. UI: drive it and capture a screenshot. Library: call it from a scratch script.
+- **M4 Real behavior.** Exercise the change the way a user would, but only through commands the item's `Verify:` line or a `Check:` line names, or that are plainly local: a pure function, a CLI that reads files, a scratch script. Every `Never run` and `Never read` line in the Constraints is absolute. Never start a server, bot, browser agent, or anything that uses real accounts, credentials, money, or messages. If the only way to exercise the change is live, report `not run: needs a live service` and list it under Not verified.
 - **M5 Diff audit.** Read the diff. Flag files outside the item's scope, and any edit to an existing `.md` file. Use `.bstack/evidence/<id>/files.txt` as the list of files the builder touched. At the very end, compare `git status` with it and list any extra file your own checks created as a finding, such as `left uncommitted: runs/game.jsonl`. Compare the report's What changed against the diff and flag claims the diff does not support.
 
 ## CI or non-CI

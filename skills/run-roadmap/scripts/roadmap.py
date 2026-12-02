@@ -9,6 +9,9 @@ usage: roadmap.py [--file ROADMAP.md] <command>
   note <id> <text>           append a line to Notes
   split <id> <title> <done-when> <title> <done-when> ...
                              turn an unstarted item into a container with 2+ parts, [id.1], [id.2] ...
+  init --goal TEXT [--stack TEXT] [--check CMD]... [--never-run TEXT]... [--never-read TEXT]...
+       [--override TEXT]... [--note TEXT]... [--inbox TEXT]...
+                             create ROADMAP.md from the template for a new project; refuses if one exists
   sync [--dry-run]           read each review item's PR with gh, print one JSON line per item, and apply:
                                merged -> done | closed unmerged -> todo | new changes requested -> todo + comments in Notes
 
@@ -359,6 +362,57 @@ def run_sync(path, text, dry):
     return 3 if failed else 0
 
 
+# ---- init: first-use roadmap from the template -------------------------------------------------------------
+
+INIT_FLAGS = {"--goal": "goal", "--stack": "stack", "--check": "check", "--never-run": "never_run",
+              "--never-read": "never_read", "--override": "override", "--note": "note", "--inbox": "inbox"}
+CONSTRAINT_KEYS = [("stack", "Stack"), ("check", "Check"), ("never_run", "Never run"), ("never_read", "Never read"),
+                   ("override", "Override"), ("note", "Note")]
+KEYS_COMMENT = ("<!-- Keys: Review, Stack, Check (one command each, run by the verifier), Never run, Never read, "
+                "Override, Note. The builder and verifier read this section before they act. Edit it freely. -->")
+
+
+def run_init(path, argv):
+    from pathlib import Path
+    vals = {k: [] for k in INIT_FLAGS.values()}
+    i = 0
+    while i < len(argv):
+        if argv[i] not in INIT_FLAGS or i + 1 >= len(argv):
+            print("ERROR: bad or incomplete flag %r. See --help." % argv[i], file=sys.stderr)
+            return 2
+        vals[INIT_FLAGS[argv[i]]].append(clean(argv[i + 1]))
+        i += 2
+    if len(vals["goal"]) != 1 or not vals["goal"][0]:
+        print("ERROR: init needs exactly one non-empty --goal", file=sys.stderr)
+        return 2
+    if os.path.exists(path):
+        print("REFUSED: %s already exists; init only creates a new roadmap" % path)
+        return 1
+    template = Path(__file__).resolve().parents[3] / "templates" / "ROADMAP.md"
+    t = read(str(template))
+    bullets = ["- Review: human   <!-- human | auto (auto is reserved, not built yet) -->"]
+    for key, label in CONSTRAINT_KEYS:
+        bullets += ["- %s: %s" % (label, v) for v in vals[key] if v]
+    inbox = [t_ for t_ in vals["inbox"] if t_]
+    sections = [
+        (r"(## Goal\n\n).*?(\n\n## Constraints)", lambda m: m.group(1) + vals["goal"][0] + m.group(2)),
+        (r"(## Constraints\n\n).*?(\n\n## Items)", lambda m: m.group(1) + "\n".join(bullets) + "\n\n" + KEYS_COMMENT + m.group(2)),
+        (r"(## Inbox\n\n.*?)(\n\n## Parked)", lambda m: m.group(1) + ("\n\n" + "\n".join("- " + x for x in inbox) if inbox else "") + m.group(2)),
+    ]
+    for pattern, fn in sections:
+        t, n = re.subn(pattern, fn, t, count=1, flags=re.S)
+        if n != 1:
+            print("ERROR: the template no longer matches what init expects (%s)" % pattern[:24], file=sys.stderr)
+            return 2
+    errors, *_ = lint_text(t)
+    if errors:
+        show(path, errors)
+        return 1
+    open(path, "w").write(t)
+    print("created %s (%d checks, %d inbox lines). Review the Constraints before the first item." % (path, len(vals["check"]), len(inbox)))
+    return 0
+
+
 def main(argv):
     path = "ROADMAP.md"
     if argv[:1] == ["--file"]:
@@ -367,6 +421,8 @@ def main(argv):
         print(__doc__)
         return 2
     cmd, args = argv[0], argv[1:]
+    if cmd == "init":
+        return run_init(path, args)
     text = read(path)
 
     if cmd == "lint":

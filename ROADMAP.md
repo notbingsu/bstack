@@ -29,13 +29,13 @@ Not on the roadmap. Agents do not work these. Move a line up into Items yourself
 - [ ] Mine past Claude Code transcripts for taste candidates, pstack `/automate-me` style, and review the list.
 
 **Rules (`bstack:verify`)**
-- [ ] R1 lint passes: set the project's lint command.
-- [ ] R2 typecheck passes: set the project's typecheck command.
-- [ ] R3 existing tests pass: set an explicit test command so M2 stops relying on discovery.
 - [ ] R4 new behavior has a test that fails without the change: needs a scripted check.
 - [ ] R5 no debug prints or commented-out code in the diff: needs a scripted check.
 - [ ] Extend R6 to flag edits to existing `.md` files, not only new ones.
 - [ ] Per-app `verify-<app>` recipe: launch command, ready signal, teardown.
+- [ ] Run the project's checks once at init to record a baseline, once it is clear that is safe for projects that act on real accounts.
+- [ ] Re-survey: a command to refresh Constraints when the repo changes, without overwriting hand edits.
+- [ ] Tests for `survey.py` and `roadmap.py init` against fixture repos for each stack.
 
 **Controls and automation**
 - [ ] `Review: auto` switch: let the rules decide instead of the human, once they carry the decision.

@@ -15,6 +15,7 @@ Do not read the `verify` skill. A separate verifier checks your work against its
 - **One item.** Your brief names one roadmap item id, such as `[3.1]`. Build exactly that item and nothing else. If it has parts in `ROADMAP.md`, or you expect the build to pass 500 changed lines excluding tests, stop before writing code and tell your parent it needs splitting.
 - **Under 500 lines.** Count lines added plus lines deleted, excluding tests. Stay under 500. If you pass it, stop and report. Do not push through.
 - **No docs.** Create no `.md` file except the report below. Do not write READMEs, notes, plans, changelogs, or design docs. Put explanations in the report or in nothing.
+- **Read the Constraints.** Read the Constraints section of `ROADMAP.md` before you start. It holds this project's limits.
 - **Stay in scope.** Edit only the files your brief names. Report anything outside them instead of editing it.
 - **No commits.** The orchestrator commits and opens the PR.
 - **No verification claims.** Run quick checks if they help you. Never say the change passes, works, or is verified.

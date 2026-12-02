@@ -40,12 +40,28 @@ claude --plugin-dir /path/to/bstack
 
 Then, in the project you want to work on:
 
-1. Copy `templates/ROADMAP.md` to the project root as `ROADMAP.md`.
-2. Fill in Goal and Constraints, and add your first item. Each item needs a `Status` and a checkable `Done when`.
-3. Make sure the working tree is clean and `.env`, `.venv/` and caches are in `.gitignore`.
-4. Run `/bstack:run-roadmap`.
+1. Make sure `git` works there, `origin` points at GitHub, and the working tree is clean.
+2. Run `/bstack:run-roadmap`. With no `ROADMAP.md`, bstack surveys the repo and creates one for you (see below), then stops so you can read it.
+3. Read the Constraints it wrote, fix anything wrong, and add your first item. Each item needs a `Status` and a checkable `Done when`.
+4. Run `/bstack:run-roadmap` again.
 
 Check the file any time with `python3 skills/run-roadmap/scripts/roadmap.py lint`.
+
+## First use
+
+bstack is the same on every repo. What differs per repo goes into the **Constraints** of its `ROADMAP.md`, and you do not write that by hand. On first use the `bstack:initializer` agent runs `survey.py`, a read-only script that gathers facts, then creates the roadmap with `roadmap.py init`.
+
+The survey finds:
+
+- the stack, and the project's own checks: from a `Checks:` line in `AGENTS.md` or `CLAUDE.md` first, else inferred from `pyproject.toml`, `package.json`, `Cargo.toml`, `go.mod` or a `Makefile` (tests, lint and type checks only, never build or deploy)
+- secret files and `.env` key names (never values), and whether git ignores them
+- signs that the project acts on the real world: trading, payments, messaging, cloud, calendar, paid APIs, browser automation, and its entrypoints
+- rules in your instruction files, such as "do not commit or push unless asked"
+- gaps: no remote, a dirty tree, no tests, no CI, a secret that is not ignored
+
+From that it writes Constraints with fixed keys: `Stack`, `Check` (one command each, run by the verifier), `Never run`, `Never read`, `Override` (for example, that bstack may commit and open PRs despite your `AGENTS.md`) and `Note`. Gaps go to the Inbox. For an empty repo it asks you for a one-line goal.
+
+It does not run your code or your checks, so their baseline is unknown until the first item is verified. It never overwrites an existing `ROADMAP.md`. Because `Never run` protects real accounts, read those lines before your first item.
 
 ## The roadmap
 
@@ -102,12 +118,15 @@ It also runs the project's tests and the item's own `Verify:` command, and exerc
 | `/bstack:help` | when you are stuck, see below |
 | `bstack:taste` | your code and writing preferences, read by the builder only |
 | `bstack:verify` | the rules, methods and report shape, read by the verifier only |
-| `bstack:builder`, `bstack:verifier` | the two subagents |
-| `roadmap.py` | `lint`, `next`, `get`, `set`, `note`, `split`, `sync` |
+| `bstack:builder`, `bstack:verifier` | the two working subagents |
+| `bstack:initializer` | first-use agent: surveys the repo and creates `ROADMAP.md` |
+| `roadmap.py` | `init`, `lint`, `next`, `get`, `set`, `note`, `split`, `sync` |
+| `survey.py` | read-only facts about a repo, used by the initializer |
 | `start-item.sh`, `snapshot-build.sh`, `open-pr.sh` | clean-tree branch start, the build's file list, the PR |
 
 ## Make it yours
 
+- **Constraints.** Generated for you on first use. Edit them any time. The agents read them before they act.
 - **Taste.** Edit `skills/taste/SKILL.md`. Add a rule only after a real correction. It starts empty.
 - **Rules.** Add a row to the table in `skills/verify/SKILL.md` with a command that exits non-zero on a violation. A rule with no command belongs in taste.
 - **Review mode.** `Review: human` is the only working mode. `auto` is reserved.
