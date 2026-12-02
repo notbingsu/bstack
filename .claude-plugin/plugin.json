@@ -11,5 +11,6 @@
     "verification",
     "subagents"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "repository": "https://github.com/notbingsu/bstack"
 }

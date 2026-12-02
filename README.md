@@ -26,7 +26,13 @@ ROADMAP.md  ->  builder  ->  verifier  ->  PR for you  ->  you merge  ->  next i
 
 ## Try it
 
-bstack is not on a marketplace yet. Load it from a directory:
+Install from this repository (Claude Code 2.1.275 or later):
+
+```
+/plugin install bstack --marketplace notbingsu/bstack
+```
+
+Or load a local checkout while you develop it:
 
 ```
 claude --plugin-dir /path/to/bstack

@@ -1,0 +1,14 @@
+{
+  "name": "bstack",
+  "owner": {
+    "name": "bing"
+  },
+  "plugins": [
+    {
+      "name": "bstack",
+      "source": "./",
+      "description": "My taste, writing style, lint rules, verification methods and subagent controls, packaged for coding agents."
+    }
+  ],
+  "description": "bstack: a roadmap runner with a builder, an independent verifier, and a pull request for human review."
+}
