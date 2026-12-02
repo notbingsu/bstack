@@ -1,0 +1,14 @@
+{
+  "id": "git",
+  "name": "Git repository",
+  "group": "project",
+  "status": "available",
+  "required": true,
+  "purpose": "Branches, diffs and the base commit of every item.",
+  "checks": [
+    {"name": "git is installed", "run": ["git", "--version"], "fix": "Install git."},
+    {"name": "this folder is a git repo", "run": ["git", "rev-parse", "--git-dir"], "fix": "Run this from the project root, or start one with `git init`."},
+    {"name": "the repo has a commit", "run": ["git", "rev-parse", "--verify", "HEAD"], "fix": "Make a first commit. bstack records a base commit for every item."},
+    {"name": "origin remote is set", "run": ["git", "remote", "get-url", "origin"], "fix": "Add it with `git remote add origin <github-url>`."}
+  ]
+}

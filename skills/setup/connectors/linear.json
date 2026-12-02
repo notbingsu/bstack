@@ -1,0 +1,8 @@
+{
+  "id": "linear",
+  "name": "Linear",
+  "group": "integrations",
+  "status": "planned",
+  "required": false,
+  "purpose": "Keep build reports and verification evidence out of the PR, and link them from it."
+}

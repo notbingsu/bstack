@@ -23,6 +23,7 @@ The user is stuck or unsure. Find out where the run actually is, say what is wro
 
 | What the trace shows | Cause | Fix |
 | --- | --- | --- |
+| `setup` section shows `FAIL`, or a run stopped with "Not ready" | A connection bstack needs is missing: git, `origin`, GitHub login or push access. | Type `/bstack:setup`. It names each failure and its fix. |
 | `NOT A GIT REPO` | The scripts need git for diffs, branches and PRs. | `git init`, add `.env*`, `.venv/`, caches to `.gitignore`, make a first commit. |
 | `start-item.sh`: "working tree has changes that are not this item's" | Uncommitted files from before the item. | Commit or `git stash -u` them. Only `ROADMAP.md` may be dirty. |
 | `start-item.sh`: "on bstack/…" | A previous item's branch is still checked out. | After its PR is merged: `git switch <base> && git pull --ff-only`. |

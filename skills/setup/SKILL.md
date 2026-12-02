@@ -1,0 +1,68 @@
+---
+name: setup
+description: Set up bstack on a project. Checks the connections bstack needs (Python, git, an origin remote, GitHub login and push access), walks the human through each fix, and records the result. Planned integrations such as Linear and Notion are listed but not connected. Use for /bstack:setup, on first install, or when a run says a connection is missing.
+---
+
+# Setup
+
+Get every connection bstack needs working, and say plainly which ones do not exist yet. The checks are deterministic. You run them, explain failures, and help fix them. You never decide that something works without the check passing.
+
+## Steps
+
+1. **Check.** From the project root, run `python3 scripts/setup.py check` (the path is relative to this skill). It prints each connector as `ok`, `FAIL` or `planned`, and for each failure what failed and the fix. It exits 0 when every required connector is ok.
+2. **Fix what failed, in the order shown.** For each `FAIL`:
+   - Read the failure line and its `fix:` line to the human in plain words.
+   - Run a fix yourself only when it is reversible and local, and ask first: `git init`, a first commit when the human says what to commit, `git remote add origin <url>` with a URL the human gives you.
+   - `gh auth login` is interactive. Tell the human to type `! gh auth login`. Do not try to run it.
+   - Never ask for a token, key or password in the chat. If a connector needs a secret, tell the human to export the named variable in their shell profile and restart. The check only tests that the variable is set.
+   - Never run anything that pushes, deletes, or changes a remote.
+3. **Check again.** Run `python3 scripts/setup.py check --only <id>` for the connector you just fixed, and the full check at the end. Repeat until every required connector is `ok`, or the human stops. If they stop, say what is still failing and that `/bstack:run-roadmap` will refuse to build until it passes.
+4. **Planned integrations.** The check lists connectors marked `planned`, such as Linear and Notion. Tell the human these are declared but not built, so there is nothing to connect yet. Do not create accounts, tokens, configuration or a stand-in. Say what they are for, from the `purpose` in the output.
+5. **Save.** Run `python3 scripts/setup.py check --required --save`. It writes `<git-dir>/bstack/setup.json` with each connector's status and no command output, and nothing in it is committed.
+6. **Offer once, then move on.** If the project has no `ROADMAP.md`, ask once whether to set it up now. On yes, follow **First use** in `bstack:run-roadmap`. On no, say that `/bstack:run-roadmap` will do it later.
+
+Finish with a short table of connectors and their status, what is still failing, and the next command to run.
+
+## What the connectors are
+
+Each one is a JSON file in `connectors/`. `available` ones have checks that run. `planned` ones are only declared, so setup reports them and never pretends.
+
+| Connector | Group | Status | Needed for |
+| --- | --- | --- | --- |
+| `python` | tools | required | the roadmap and survey scripts |
+| `git` | project | required | branches, diffs, the base commit, `origin` |
+| `github` | services | required | pushing branches, opening PRs, reading their review state |
+| `linear` | integrations | planned | keeping reports and evidence out of the PR |
+| `notion` | integrations | planned | the same |
+
+## Adding a connector
+
+Add one file `connectors/<id>.json`. The file name must equal the id, and the checker rejects unknown keys, so a typo fails loudly.
+
+```json
+{
+  "id": "linear",
+  "name": "Linear",
+  "group": "integrations",
+  "status": "available",
+  "required": false,
+  "purpose": "one line on what it is for",
+  "secrets": ["LINEAR_API_KEY"],
+  "checks": [
+    {"name": "can read the team", "run": ["linear-cli", "whoami"], "match": "optional regex on stdout", "fix": "what the human should do"}
+  ]
+}
+```
+
+- Every check is an argv list, never a shell string. It passes when the command exits 0 and, if `match` is given, when stdout matches. Checks run in order and stop at the first failure.
+- `secrets` lists variable names only. The runner checks that each is set and never reads, prints or saves the value.
+- Keep a connector `planned` until its checks exist and have been tried against a real failure. An `available` connector with no checks is rejected.
+- Use only documented interfaces. Do not call an undocumented endpoint.
+- A connector fails closed. If a check cannot tell, it fails.
+
+## Never
+
+- Write a secret value anywhere: a file, a command line, the chat, or a PR.
+- Read `.env` files. The check needs only whether a named variable is set.
+- Mark a connection as working because the human says it is. Only the check does.
+- Commit anything. The saved result is local.

@@ -40,12 +40,28 @@ claude --plugin-dir /path/to/bstack
 
 Then, in the project you want to work on:
 
-1. Make sure `git` works there, `origin` points at GitHub, and the working tree is clean.
+1. Run `/bstack:setup`. It checks that `git`, `origin` and your GitHub login and push access work, walks you through any fix, and lists integrations that are planned but not built yet. Keep the working tree clean.
 2. Run `/bstack:run-roadmap`. With no `ROADMAP.md`, bstack surveys the repo and creates one for you (see below), then stops so you can read it.
 3. Read the Constraints it wrote, fix anything wrong, and add your first item. Each item needs a `Status` and a checkable `Done when`.
 4. Run `/bstack:run-roadmap` again.
 
 Check the file any time with `python3 skills/run-roadmap/scripts/roadmap.py lint`.
+
+## Setup and connections
+
+`/bstack:setup` runs one check per **connector**. Each connector is a JSON file in `skills/setup/connectors/`.
+
+| Connector | Status | What the check proves |
+| --- | --- | --- |
+| Python 3.9+ | required | the scripts can run |
+| git | required | you are in a repo with a commit and an `origin` remote |
+| GitHub | required | `gh` is installed and logged in, and you can push to `origin` |
+| Linear | **planned, not built** | nothing yet |
+| Notion | **planned, not built** | nothing yet |
+
+Setup never reports a planned connector as working. It lists them, says what they are for, and creates nothing. When one is built, it becomes a new file in `connectors/` with real checks, and `/bstack:setup` picks it up.
+
+It never asks for a token in the chat and never reads `.env`. A connector that needs a secret names the environment variable, and the check only tests that it is set. The saved result in `.git/bstack/setup.json` has statuses only. `/bstack:run-roadmap` runs the required checks before it builds, so a missing login stops the run before a builder is spent.
 
 ## First use
 
@@ -92,6 +108,7 @@ One file, read top to bottom. Items look like this:
 | `.bstack/reports/<id>.md` | the build report | yes |
 | `.git/bstack/evidence/<id>/` | raw check outputs, `verification.md`, `files.txt` | no, local only: it is inside `.git` |
 | `bstack/<id>-<slug>` | one git branch per item | pushed to `origin` |
+| `.git/bstack/setup.json` | the last setup result: status only, no secrets, no command output | no, local only |
 | `.git/bstack/trace-*.txt` | help traces, see below | no, never |
 
 The builder may create **no other `.md` file**. Rule R6 checks that.
@@ -115,7 +132,8 @@ It also runs the project's `Check:` commands and the item's own `Verify:` comman
 
 | | |
 | --- | --- |
-| `/bstack:run-roadmap` | the orchestrator: sync, pick, build, verify, open the PR |
+| `/bstack:setup` | checks and fixes the connections bstack needs, see below |
+| `/bstack:run-roadmap` | the orchestrator: preflight, sync, pick, build, verify, open the PR |
 | `/bstack:help` | when you are stuck, see below |
 | `bstack:taste` | your code and writing preferences, read by the builder only |
 | `bstack:verify` | the rules, methods and report shape, read by the verifier only |
@@ -123,6 +141,7 @@ It also runs the project's `Check:` commands and the item's own `Verify:` comman
 | `bstack:initializer` | first-use agent: surveys the repo and creates `ROADMAP.md` |
 | `roadmap.py` | `init`, `lint`, `next`, `get`, `set`, `note`, `split`, `sync` |
 | `survey.py` | read-only facts about a repo, used by the initializer |
+| `setup.py` | the connection checker behind `/bstack:setup`; one JSON file per connector |
 | `start-item.sh`, `snapshot-build.sh`, `open-pr.sh` | clean-tree branch start, the build's file list, the PR |
 
 ## Make it yours

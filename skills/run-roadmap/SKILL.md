@@ -47,6 +47,8 @@ Ids: `[3]` is an item. If it is too big for one build, it is split into parts `[
 
 ## A pass
 
+**0. Preflight.** Run `python3 ../setup/scripts/setup.py check --required --quiet` (the path is relative to this skill). It prints nothing when git, `origin` and GitHub login and push access all work. If it fails, stop and show its output, and tell the human to type `/bstack:setup`. This runs before any building, so a missing login is found before a builder run is spent. It does not apply to **First use**, which only writes a local file.
+
 **1. Sync.** Status ships in each item's PR, so the base branch can lag behind. Bring state up to date first.
 
 1. `git fetch`. If you are on a `bstack/*` branch whose PR is merged, switch to its `Base` branch and `git pull --ff-only`.

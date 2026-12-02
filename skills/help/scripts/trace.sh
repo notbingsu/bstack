@@ -51,6 +51,7 @@ run() { printf '$ %s\n' "$*"; "$@" 2>&1 | head -${LINES_MAX:-60}; }
     /^## /     { flush(); item = 0 }
     item       { b = b $0 "\n" }
     END        { flush() }' ROADMAP.md | head -80
+  section "setup"; run python3 "$root/skills/setup/scripts/setup.py" check
   section "sync (dry run, reads PRs)"; run $rm_ sync --dry-run
   if [ -n "$id" ]; then
     section "item $id artifacts"

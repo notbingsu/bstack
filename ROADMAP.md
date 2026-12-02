@@ -42,6 +42,9 @@ Not on the roadmap. Agents do not work these. Move a line up into Items yourself
 - [ ] Enforce verifier independence: separate worktree or a hook, since its Bash can still edit files today.
 - [ ] Pin models per role for builder and verifier.
 - [ ] Move build reports and verification evidence into an external tracker such as Notion or Linear, and link them from the PR. Evidence is local-only today, so a reviewer on another machine cannot open the paths in the PR table.
+- [ ] Build the Linear connector: a `linear.json` with real checks (reachable, can read and create issues in the chosen team), then a step that files the report and evidence as an issue and links it from the PR.
+- [ ] Build the Notion connector the same way, once the Linear shape is proven.
+- [ ] Let `/bstack:setup` record non-secret per-project choices (team, database id) in `.git/bstack/setup.json`, once a connector needs one.
 - [ ] Add a `Blast radius` line to the PR body, written by the verifier.
 - [ ] Stacked PRs, so the next item can start before the previous PR is merged.
 
