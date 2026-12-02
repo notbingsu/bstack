@@ -1,0 +1,52 @@
+# Roadmap
+
+<!-- bstack's own roadmap. The template other projects copy is templates/ROADMAP.md. Format rules: the run-roadmap skill. -->
+
+## Goal
+
+bstack is a Claude Code plugin that holds my taste, writing style, verification rules and subagent controls. It runs a roadmap through a builder, an independent verifier, and a pull request for human review.
+
+## Constraints
+
+- Review: human   <!-- human | auto (auto is reserved, not built yet) -->
+- Skills and agents are markdown. Checks are bash scripts. Each script is tested in a scratch git repo before it is relied on.
+- `claude plugin validate .` passes.
+- The builder never reads the verifier's rules, and the verifier never reads the taste.
+
+## Items
+
+<!-- None yet. Move a line up from Parked when you choose. -->
+
+## Inbox
+
+## Parked
+
+Not on the roadmap. Agents do not work these. Move a line up into Items yourself when you choose.
+
+**Taste (`bstack:taste`)**
+- [ ] Write 3 to 7 code rules from real corrections, each with the failure it prevents.
+- [ ] Write writing-style rules: banned words and phrases, reply length, tone.
+- [ ] Mine past Claude Code transcripts for taste candidates, pstack `/automate-me` style, and review the list.
+
+**Rules (`bstack:verify`)**
+- [ ] R1 lint passes: set the project's lint command.
+- [ ] R2 typecheck passes: set the project's typecheck command.
+- [ ] R3 existing tests pass: set an explicit test command so M2 stops relying on discovery.
+- [ ] R4 new behavior has a test that fails without the change: needs a scripted check.
+- [ ] R5 no debug prints or commented-out code in the diff: needs a scripted check.
+- [ ] Extend R6 to flag edits to existing `.md` files, not only new ones.
+- [ ] Per-app `verify-<app>` recipe: launch command, ready signal, teardown.
+
+**Controls and automation**
+- [ ] `Review: auto` switch: let the rules decide instead of the human, once they carry the decision.
+- [ ] Enforce verifier independence: separate worktree or a hook, since its Bash can still edit files today.
+- [ ] Pin models per role for builder and verifier.
+- [ ] Link evidence paths in the PR body to the pushed files, since they are plain repo paths today.
+- [ ] Stacked PRs, so the next item can start before the previous PR is merged.
+
+**Plugin**
+- [ ] Create the bstack git repo and remote, then add its URL as `repository` in plugin.json. `/bstack:help` uses it to say where a bug report goes.
+- [ ] Add an icon: a square PNG, 512 to 2048 px, at `.claude-plugin/icon.png`.
+- [ ] Automated tests for the scripts and `roadmap.py`, using scratch git repos and a stub `gh`, so they stop being manual.
+- [ ] Run the whole loop once on a real project and real GitHub.
+- [ ] Add `reflect` and `correct` skills that turn repeated failures into rules.

@@ -1,0 +1,52 @@
+---
+name: help
+description: Use when stuck or unsure while running bstack. Collects a redacted trace of the run, finds where it stopped, and gives the exact fix. Type /bstack:help and say what you were trying to do.
+---
+
+# Help
+
+The user is stuck or unsure. Find out where the run actually is, say what is wrong, and give the fix as commands they can run.
+
+## Steps
+
+1. Take the user's description as the question. If they gave none, use "I am stuck" and let the trace answer. Do not interview them.
+2. Collect a trace: `bash scripts/trace.sh [item-id]` from the project root, with the path of this skill. It writes one redacted text file under `.git/bstack/` (or the current directory outside git) and prints the path. Read that file in full.
+3. Find the situation in the table below. The trace outranks the user's memory: if they disagree, trust the trace and say so.
+4. Reply with, in this order:
+   - **Where you are.** The item id, its status, the branch, and the one fact that explains the stop.
+   - **What is wrong.** One or two sentences.
+   - **The fix.** Exact commands, in order.
+   - **Then.** What to run next to continue, such as `/bstack:run-roadmap`.
+5. Run a fix yourself only if it is read-only or reversible, such as `roadmap.py lint` or `git stash -u`. Ask before anything that rewrites history, discards work, deletes a branch, or touches the remote.
+
+## Situations
+
+| What the trace shows | Cause | Fix |
+| --- | --- | --- |
+| `NOT A GIT REPO` | The scripts need git for diffs, branches and PRs. | `git init`, add `.env*`, `.venv/`, caches to `.gitignore`, make a first commit. |
+| `start-item.sh`: "working tree has changes that are not this item's" | Uncommitted files from before the item. | Commit or `git stash -u` them. Only `ROADMAP.md` may be dirty. |
+| `start-item.sh`: "on bstack/…" | A previous item's branch is still checked out. | After its PR is merged: `git switch <base> && git pull --ff-only`. |
+| `roadmap.py lint` prints errors | A hand edit or a skipped step broke the roadmap. | Fix the line each error names. "earlier item is not done" means an item ran out of order. |
+| `REFUSED: … cannot go X -> Y` | A status move that is not allowed. | Use a legal move. `todo`→`doing`\|`blocked`, `doing`→`review`\|`blocked`\|`todo`, `review`→`done`\|`todo`\|`blocked`, `blocked`→`todo`. |
+| `open-pr.sh`: "must be 'review'" | The item is still `doing`. | `roadmap.py set <id> status review`, then run it again. |
+| `open-pr.sh`: "refusing to commit possible secrets" | A changed file looks like a secret. | Add it to `.gitignore` or remove it. Never commit it. |
+| `check-size.sh` FAIL | The build is 500 or more non-test lines. | `git stash -u`, switch to the base branch, `roadmap.py split` the item, start part 1. |
+| `check-report.sh` or `check-verification.sh` FAIL | The report or the verification file has the wrong shape. | Rewrite it to the shape the message names. Do not weaken the check. |
+| Item `blocked` | Three failed rounds or a human call. | Read `Notes`, fix the cause, then `roadmap.py set <id> status todo`. |
+| `sync` shows `error` or exit 3 | `gh` could not read the PR. | `gh auth status`, check network and the `PR` URL, run `roadmap.py sync` again. |
+| Item is `todo` on the base branch but a `bstack/<id>-…` branch exists | Status ships in the PR, so the base lags. | Nothing is wrong. `start-item.sh <id>` resumes the branch. |
+| Verifier verdict `INCONCLUSIVE` | A check could not run, often "no test command found". | Read the `Not run` list. Add the missing command, or accept it knowingly. |
+| `no heading '### [id] …'` | The id is not in `ROADMAP.md`. | Check the id and the heading format `### [3.1] Title`. |
+
+## When the trace does not explain it
+
+Say so plainly. Then offer two things, and do neither without the user's yes:
+
+- **Dig further** with read-only commands, and say which.
+- **Draft a bug report.** Write a title and a body to `.git/bstack/issue-<time>.md`. Use the situation, the commands that failed, and the relevant trace sections. The user reviews it, and files it themselves at the repository named in `.claude-plugin/plugin.json` if it has a `repository`. Never post it, and never attach the whole trace without showing the user what is in it.
+
+## Never
+
+- Read `.env` files, source files, or Claude Code transcripts to diagnose. The trace is the evidence.
+- Paste a secret into the reply. If the user's own message contains one, tell them to rotate it.
+- Edit `ROADMAP.md` by hand. Use `roadmap.py`.

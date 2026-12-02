@@ -1,0 +1,15 @@
+{
+  "name": "bstack",
+  "version": "0.0.1",
+  "description": "My taste, writing style, lint rules, verification methods and subagent controls, packaged for coding agents.",
+  "author": {
+    "name": "bing"
+  },
+  "keywords": [
+    "taste",
+    "workflow",
+    "verification",
+    "subagents"
+  ],
+  "license": "MIT"
+}
