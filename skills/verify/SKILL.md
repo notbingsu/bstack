@@ -13,7 +13,7 @@ The builder does not read this file. Taste (how to write code) lives in `bstack:
 
 Every rule has an ID and a command that exits non-zero on violation. A rule with no command is not a rule. Park it in the ROADMAP's Parked section until it has one.
 
-Scripts live in `scripts/` next to this file. Run them from the project root. `<id>` is the roadmap item id, such as `3` or `3.1`. `<base>` is the base SHA your parent gives you. The evidence directory is `<git-dir>/bstack/evidence/<id>/`, normally `.git/bstack/evidence/<id>/`. It lives inside `.git`, so nothing in it is ever committed.
+Scripts live in `scripts/` next to this file. Run them from the project root. `<id>` is the roadmap item id, such as `3` or `3.1`. `<base>` is the base SHA your parent gives you. The evidence directory is `.bstack/evidence/<id>/`. Git ignores it, so nothing in it is ever committed.
 
 | ID | Rule | Check |
 | --- | --- | --- |
@@ -65,10 +65,10 @@ Verdict: PASS | FAIL | INCONCLUSIVE   (advisory; the human decides)
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Rules R6, R8, R10, R11 | pass | .git/bstack/evidence/3.1/rules.txt |
-| Size: 420 non-test lines, 2400 ignored (uv.lock) | pass | .git/bstack/evidence/3.1/rules.txt |
-| `pytest -q` | 41 passed, 0 failed | .git/bstack/evidence/3.1/pytest.txt |
-| Real behavior: init writes a roadmap that lints clean | pass | .git/bstack/evidence/3.1/m4.txt |
+| Rules R6, R8, R10, R11 | pass | .bstack/evidence/3.1/rules.txt |
+| Size: 420 non-test lines, 2400 ignored (uv.lock) | pass | .bstack/evidence/3.1/rules.txt |
+| `pytest -q` | 41 passed, 0 failed | .bstack/evidence/3.1/pytest.txt |
+| Real behavior: init writes a roadmap that lints clean | pass | .bstack/evidence/3.1/m4.txt |
 
 CI-covered: `ruff check .` pass, `pytest -q` 41 passed
 Not run: live service check, needs a running server

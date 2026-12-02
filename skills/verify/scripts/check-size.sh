@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # R7: non-test lines changed (added + deleted) must be under the limit.
 # Files matched by `Size ignore:` in the Constraints of ROADMAP.md are counted apart and do not count toward the limit.
-# The list comes from the record start-item.sh made when the item started (<git-dir>/bstack/evidence/<id>/size-ignore.txt),
+# The list comes from the record start-item.sh made when the item started (.bstack/evidence/<id>/size-ignore.txt),
 # else from ROADMAP.md at the base commit. It never comes from the working tree, which a build could have edited.
 # A pattern without a slash matches the file name anywhere (uv.lock). One with a slash matches the whole path, and
 # `*` also crosses folders (src/gen/*). Patterns are comma-separated and may repeat across lines.
-# A human waiver for the item (waive-size.sh, <git-dir>/bstack/evidence/<id>/size-waiver.txt) turns an over-limit result
+# A human waiver for the item (waive-size.sh, .bstack/evidence/<id>/size-waiver.txt) turns an over-limit result
 # into WAIVED, with the reason printed. It is never silent, and it lifts only this rule for only this item.
 # usage: check-size.sh [base=HEAD] [limit=500] [item-id]
 base=${1:-HEAD}; limit=${2:-500}; id=${3:-}
 here=$(cd "$(dirname "$0")" && pwd); rm_="python3 $here/../../run-roadmap/scripts/roadmap.py"
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "ERROR: not a git repo"; exit 2; }
 
-snap=""; [ -z "$id" ] || snap="$(git rev-parse --git-dir)/bstack/evidence/$id/size-ignore.txt"
+snap=""; [ -z "$id" ] || snap=".bstack/evidence/$id/size-ignore.txt"
 if [ -n "$snap" ] && [ -f "$snap" ]; then
   base_ign=$(grep . "$snap"); source="from item start"
 else
@@ -67,7 +67,7 @@ if [ "$work_ign" != "$base_ign" ]; then
   echo "NOTE: ROADMAP.md has Size ignore lines that differ from the list recorded $source. Only the recorded list applies. To adopt the change: start-item.sh ${id:-<id>} --refresh-size-ignore"
 fi
 if [ "$total" -ge "$limit" ]; then
-  waiver=""; [ -z "$id" ] || waiver="$(git rev-parse --git-dir)/bstack/evidence/$id/size-waiver.txt"
+  waiver=""; [ -z "$id" ] || waiver=".bstack/evidence/$id/size-waiver.txt"
   if [ -n "$waiver" ] && [ -s "$waiver" ]; then
     echo "WAIVED: $total non-test lines is over the limit of $limit. Human waiver: $(head -1 "$waiver")"; exit 0
   fi

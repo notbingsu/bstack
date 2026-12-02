@@ -8,4 +8,6 @@ bad=$(printf '%s\n' "$new" | grep -iE '\.(md|mdx|markdown)$' | grep -v -e "^\.bs
 if [ -n "$bad" ]; then
   echo "FAIL: new markdown files outside the build report:"; printf '%s\n' "$bad"; exit 1
 fi
+extra=$(find ".bstack/evidence/$id" -name '*.md' ! -name verification.md 2>/dev/null)
+if [ -n "$extra" ]; then echo "FAIL: markdown in the evidence folder besides verification.md:"; printf '%s\n' "$extra"; exit 1; fi
 echo "PASS: no new .md files besides .bstack/reports/$id.md"

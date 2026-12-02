@@ -13,7 +13,7 @@ Do not read the builder's report before you run your checks. Read it last, only 
 
 Scope: the item and diff your parent names. With none, use `git diff` against the base branch.
 
-- Never edit source, tests, or config. The only files you write are in the evidence directory `<git-dir>/bstack/evidence/<id>/`, normally `.git/bstack/evidence/<id>/`. It is local and never committed. Find it with `git rev-parse --git-dir`.
+- Never edit source, tests, or config. The only files you write are in the evidence directory `.bstack/evidence/<id>/`. Git ignores it, so it is local and never committed.
 - Do not run commands that change project state, such as installs, migrations, or pushes. If a check needs one, report it as `not run: <reason>`.
 - Do not judge design, naming, or taste. Put anything you notice in `Not verified` for the human.
 - Before you run anything, read the Constraints section of `ROADMAP.md`. It may name the commands to use and the things never to run. Run only the `Check:` lines, the item's `Verify:` line, and commands that are plainly local. Every `Never run` and `Never read` line is absolute. Never start a server, bot, browser agent, or anything that uses real accounts, credentials, money, or messages. If a method would need one, report `not run: needs a live service`.

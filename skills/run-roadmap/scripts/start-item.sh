@@ -2,7 +2,7 @@
 # First step of an item: require a clean tree, then create the item's branch from the current base branch.
 # If the item's branch already exists (rework, or a pass that died midway), switch to it instead. Its ROADMAP.md is newer than the base's.
 # Only ROADMAP.md may be dirty. It carries onto the branch and ships in the PR.
-# It also records the `Size ignore:` list that R7 will use for this item, in <git-dir>/bstack/evidence/<id>/size-ignore.txt.
+# It also records the `Size ignore:` list that R7 will use for this item, in .bstack/evidence/<id>/size-ignore.txt (local only: git ignores it).
 # That is the moment the human's roadmap is trusted and the builder has not run, so the first item works with a roadmap
 # that is not committed yet, and a build cannot add to its own list. A recorded list is kept for the life of the item.
 # usage: start-item.sh <item-id> [--refresh-size-ignore]    prints base_branch and base_sha for a new branch
@@ -12,9 +12,12 @@ id=${1:?usage: start-item.sh <item-id> [--refresh-size-ignore]}; refresh=${2:-}
 here=$(cd "$(dirname "$0")" && pwd)
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "ERROR: not a git repo"; exit 2; }
 
+# Keep the evidence out of git without touching the project: .git/info/exclude is local and never committed.
+ex="$(git rev-parse --git-dir)/info/exclude"; mkdir -p "$(dirname "$ex")"
+grep -qxF '.bstack/evidence/' "$ex" 2>/dev/null || echo '.bstack/evidence/' >> "$ex"
 # record_size_ignore <work|head>: work = the working-tree roadmap (a new item), head = the committed one (an existing branch)
 record_size_ignore() {
-  local evd out src from; evd="$(git rev-parse --git-dir)/bstack/evidence/$id"; out="$evd/size-ignore.txt"; from=$1
+  local evd out src from; evd=".bstack/evidence/$id"; out="$evd/size-ignore.txt"; from=$1
   if [ "$refresh" = --refresh-size-ignore ]; then from=work; elif [ -f "$out" ]; then return 0; fi
   mkdir -p "$evd"; src=$(mktemp)
   if [ "$from" = head ] && git cat-file -e HEAD:ROADMAP.md 2>/dev/null; then git show HEAD:ROADMAP.md > "$src"

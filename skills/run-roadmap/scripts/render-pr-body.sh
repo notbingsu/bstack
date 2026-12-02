@@ -6,7 +6,7 @@ set -eu
 id=${1:?usage: render-pr-body.sh <item-id>}
 here=$(cd "$(dirname "$0")" && pwd)
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "ERROR: not a git repo" >&2; exit 2; }
-rpt=".bstack/reports/$id.md"; ver="$(git rev-parse --git-dir)/bstack/evidence/$id/verification.md"
+rpt=".bstack/reports/$id.md"; ver=".bstack/evidence/$id/verification.md"
 for f in "$rpt" "$ver"; do [ -f "$f" ] || { echo "ERROR: missing $f" >&2; exit 2; }; done
 why=$(python3 "$here/roadmap.py" get "$id" why)
 body=$(

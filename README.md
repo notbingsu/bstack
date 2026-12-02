@@ -63,6 +63,24 @@ Setup never reports a planned connector as working. It lists them, says what the
 
 It never asks for a token in the chat and never reads `.env`. A connector that needs a secret names the environment variable, and the check only tests that it is set. The saved result in `.git/bstack/setup.json` has statuses only. `/bstack:run-roadmap` runs the required checks before it builds, so a missing login stops the run before a builder is spent.
 
+## Unattended runs and cost
+
+`/bstack:setup` asks for a **dollar cap** for unattended runs, and you choose the figure. bstack has no default. It is stored locally in `.git/bstack/config.json`. Change it with `python3 skills/setup/scripts/setup.py config set run_budget_usd <dollars>`.
+
+`skills/run-roadmap/scripts/run-unattended.sh` is how you use it. Run it from the project root. It starts `/bstack:run-roadmap` as a headless `claude -p` with `--max-budget-usd` set to your cap, and it:
+
+- **refuses to start** when no cap is recorded, unless you pass `--no-cap`
+- **runs the required setup checks first**, so a missing login stops the run before anything is spent
+- **denies PR merges and force pushes**, and allows only git, `gh`, python3, bash, this plugin's scripts, your `Check:` lines and a few read-only tools
+- **logs every run** in `.git/bstack/runs/<time>/` and prints the result, the cost and the final reply at the end
+
+What the cap does not do:
+
+- **It does not limit an interactive session.** Claude Code has no budget flag there, and a plugin cannot add one. Your own plan limits and `/cost` are the control.
+- **It may not bound the whole run.** I have not confirmed that the cap counts subagent spend.
+- **If it stops a run midway, the item stays `doing`.** Running the script again resumes it.
+- **`Never run` is not turned into rules**, because it is prose. Name entrypoints to block in `BSTACK_EXTRA_DENY`, for example `BSTACK_EXTRA_DENY="Bash(.venv/bin/jev:*)"`.
+
 ## First use
 
 bstack is the same on every repo. What differs per repo goes into the **Constraints** of its `ROADMAP.md`, and you do not write that by hand. On first use the `bstack:initializer` agent runs `survey.py`, a read-only script that gathers facts, then creates the roadmap with `roadmap.py init`.
@@ -109,7 +127,7 @@ One file, read top to bottom. Items look like this:
 | --- | --- | --- |
 | `ROADMAP.md` | status, `Base`, `PR`, `Notes`, splits | yes, in the PR |
 | `.bstack/reports/<id>.md` | the build report | yes |
-| `.git/bstack/evidence/<id>/` | raw check outputs, `verification.md`, `files.txt` | no, local only: it is inside `.git` |
+| `.bstack/evidence/<id>/` | raw check outputs, `verification.md`, `files.txt`, `size-ignore.txt` | no, local only: git ignores it through `.git/info/exclude`, which is never committed |
 | `bstack/<id>-<slug>` | one git branch per item | pushed to `origin` |
 | `.git/bstack/setup.json` | the last setup result: status only, no secrets, no command output | no, local only |
 | `.git/bstack/trace-*.txt` | help traces, see below | no, never |
@@ -147,6 +165,7 @@ It also runs the project's `Check:` commands and the item's own `Verify:` comman
 | `setup.py` | the connection checker behind `/bstack:setup`; one JSON file per connector |
 | `start-item.sh`, `snapshot-build.sh`, `open-pr.sh` | clean-tree branch start, the build's file list, the PR |
 | `waive-size.sh` | records your waiver of the size rule for one item, with your reason |
+| `run-unattended.sh` | runs the roadmap headless under your cost cap and fixed guardrails, and logs the run |
 
 ## Make it yours
 

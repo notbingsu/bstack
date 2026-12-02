@@ -55,11 +55,11 @@ run() { printf '$ %s\n' "$*"; "$@" 2>&1 | head -${LINES_MAX:-60}; }
   section "sync (dry run, reads PRs)"; run $rm_ sync --dry-run
   if [ -n "$id" ]; then
     section "item $id artifacts"
-    ls -la ".bstack/reports/$id.md" "$dir/evidence/$id" 2>&1 | head -30
+    ls -la ".bstack/reports/$id.md" ".bstack/evidence/$id" 2>&1 | head -30
     section "R8 report check"; run bash "$verify/check-report.sh" "$id"
     section "R9 verification check"; run bash "$verify/check-verification.sh" "$id"
     section "R11 PR body check"; run bash "$verify/check-pr-body.sh" "$id"
-    section "verification verdict"; grep -m1 '^Verdict:' "$dir/evidence/$id/verification.md" 2>&1
+    section "verification verdict"; grep -m1 '^Verdict:' ".bstack/evidence/$id/verification.md" 2>&1
   fi
 } 2>&1 | redact > "$out"
 echo "$out"

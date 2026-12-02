@@ -3,7 +3,7 @@
 # usage: check-verification.sh <item-id>
 id=${1:?usage: check-verification.sh <item-id>}
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "ERROR: not a git repo"; exit 2; }
-evd="$(git rev-parse --git-dir)/bstack/evidence/$id"; f="$evd/verification.md"; fail=0
+evd=".bstack/evidence/$id"; f="$evd/verification.md"; fail=0
 bad() { echo "FAIL: $*"; fail=1; }
 [ -f "$f" ] || { echo "FAIL: missing $f"; exit 1; }
 first=$(grep -m1 -v '^[[:space:]]*$' "$f")

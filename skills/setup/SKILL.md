@@ -18,8 +18,9 @@ Get every connection bstack needs working, and say plainly which ones do not exi
    - Never run anything that pushes, deletes, or changes a remote.
 3. **Check again.** Run `python3 scripts/setup.py check --only <id>` for the connector you just fixed, and the full check at the end. Repeat until every required connector is `ok`, or the human stops. If they stop, say what is still failing and that `/bstack:run-roadmap` will refuse to build until it passes.
 4. **Planned integrations.** The check lists connectors marked `planned`, such as Linear and Notion. Tell the human these are declared but not built, so there is nothing to connect yet. Do not create accounts, tokens, configuration or a stand-in. Say what they are for, from the `purpose` in the output.
-5. **Save.** Run `python3 scripts/setup.py check --required --save`. It writes `<git-dir>/bstack/setup.json` with each connector's status and no command output, and nothing in it is committed.
-6. **Offer once, then move on.** If the project has no `ROADMAP.md`, ask once whether to set it up now. On yes, follow **First use** in `bstack:run-roadmap`. On no, say that `/bstack:run-roadmap` will do it later.
+5. **Cost cap for unattended runs.** Ask the human with `AskUserQuestion` whether to set a dollar cap, for runs started with `skills/run-roadmap/scripts/run-unattended.sh`. Say plainly what it covers. It limits only those headless runs, through `claude -p --max-budget-usd`. It does not limit an interactive session, and it may not count subagent spend. Offer the human's own choice, with no default of yours: `$10`, `$25`, `$50`, `No cap`, and Other for their own figure. Show the current value first if one is set (`python3 scripts/setup.py config get run_budget_usd`). Record it with `python3 scripts/setup.py config set run_budget_usd <dollars>`, or `config unset run_budget_usd` for no cap. Without a recorded cap, `run-unattended.sh` refuses to start unless given `--no-cap`. Do not pick a figure yourself.
+6. **Save.** Run `python3 scripts/setup.py check --required --save`. It writes `<git-dir>/bstack/setup.json` with each connector's status and no command output, and nothing in it is committed.
+7. **Offer once, then move on.** If the project has no `ROADMAP.md`, ask once whether to set it up now. On yes, follow **First use** in `bstack:run-roadmap`. On no, say that `/bstack:run-roadmap` will do it later.
 
 Finish with a short table of connectors and their status, what is still failing, and the next command to run.
 
@@ -54,7 +55,7 @@ Add one file `connectors/<id>.json`. The file name must equal the id, and the ch
 }
 ```
 
-- Every check is an argv list, never a shell string. It passes when the command exits 0 and, if `match` is given, when stdout matches. Checks run in order and stop at the first failure.
+- Every check is an argv list, never a shell string. The placeholder `{origin_repo}` becomes the `origin` remote as `HOST/OWNER/REPO`. Use it for any `gh` call about the project's repo, because with several remotes `gh` picks one on its own, often `upstream`. It passes when the command exits 0 and, if `match` is given, when stdout matches. Checks run in order and stop at the first failure.
 - `secrets` lists variable names only. The runner checks that each is set and never reads, prints or saves the value.
 - Keep a connector `planned` until its checks exist and have been tried against a real failure. An `available` connector with no checks is rejected.
 - Use only documented interfaces. Do not call an undocumented endpoint.

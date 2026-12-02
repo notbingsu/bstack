@@ -8,6 +8,6 @@
   "checks": [
     {"name": "gh is installed", "run": ["gh", "--version"], "fix": "Install the GitHub CLI: https://cli.github.com"},
     {"name": "gh is logged in", "run": ["gh", "auth", "status"], "fix": "Type `! gh auth login` and follow the prompts. Never paste a token into the chat."},
-    {"name": "you can push to origin", "run": ["gh", "repo", "view", "--json", "viewerPermission", "-q", ".viewerPermission"], "match": "^(WRITE|MAINTAIN|ADMIN)$", "fix": "origin must be a GitHub repo where you have write access. Check `git remote get-url origin` and your access."}
+    {"name": "you can push to origin", "run": ["gh", "repo", "view", "{origin_repo}", "--json", "viewerPermission", "-q", ".viewerPermission"], "match": "^(WRITE|MAINTAIN|ADMIN)$", "fix": "origin must be a GitHub repo where you have write access. Check `git remote get-url origin` and your access."}
   ]
 }

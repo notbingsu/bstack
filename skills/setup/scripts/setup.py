@@ -12,6 +12,12 @@ usage: setup.py check [--required] [--only ID] [--quiet] [--json] [--save]
   --json      print one JSON object instead of the table
   --save      write the result to <git-dir>/bstack/setup.json (no secrets, no command output)
 exit: 0 every required connector is ok, 1 one is not, 2 bad usage or a malformed connector file
+
+usage: setup.py config get|set|unset <key> [value]
+  Settings the human chose, in <git-dir>/bstack/config.json. Local, never committed. Keys:
+  run_budget_usd   the dollar cap for one unattended run (run-unattended.sh passes it to `claude -p --max-budget-usd`).
+                   It does not limit an interactive session. Unset means no cap was chosen.
+  get prints the value, or nothing. exit 0 on success, 2 on a bad key or value.
 """
 import glob
 import json
@@ -63,11 +69,24 @@ def load(directory):
     return out, errors
 
 
+def origin_repo():
+    """origin as HOST/OWNER/REPO, or None. gh needs this named: with an `upstream` remote it would pick that one."""
+    p = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True)
+    m = re.match(r"^(?:https?://(?:[^@/]+@)?|git@|ssh://git@)([^/:]+)[/:](.+?)(?:\.git)?/?$", p.stdout.strip()) if p.returncode == 0 else None
+    return "%s/%s" % (m.group(1), m.group(2)) if m else None
+
+
 def run_check(k):
+    argv = k["run"]
+    if any("{origin_repo}" in a for a in argv):
+        repo = origin_repo()
+        if not repo:
+            return False, "origin remote is not set or not a recognizable URL"
+        argv = [a.replace("{origin_repo}", repo) for a in argv]
     try:
-        p = subprocess.run(k["run"], capture_output=True, text=True, timeout=TIMEOUT)
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=TIMEOUT)
     except FileNotFoundError:
-        return False, "%s not found" % k["run"][0]
+        return False, "%s not found" % argv[0]
     except subprocess.TimeoutExpired:
         return False, "timed out after %ds" % TIMEOUT
     if p.returncode != 0:
@@ -97,7 +116,51 @@ def check(c):
     return {"status": "ok" if all(r["ok"] for r in results) else "fail", "checks": results}
 
 
+SETTINGS = {"run_budget_usd": "a positive number of US dollars"}
+
+
+def config_path():
+    p = subprocess.run(["git", "rev-parse", "--git-dir"], capture_output=True, text=True)
+    return os.path.join(p.stdout.strip(), "bstack", "config.json") if p.returncode == 0 else None
+
+
+def run_config(args):
+    if len(args) < 2 or args[0] not in ("get", "set", "unset") or (args[0] == "set") != (len(args) == 3) or len(args) > 3:
+        print("usage: setup.py config get|set|unset <key> [value]", file=sys.stderr); return 2
+    verb, key = args[0], args[1]
+    if key not in SETTINGS:
+        print("ERROR: unknown setting %r. Known: %s" % (key, ", ".join(SETTINGS)), file=sys.stderr); return 2
+    path = config_path()
+    if not path:
+        print("ERROR: not a git repo", file=sys.stderr); return 2
+    try:
+        cfg = json.load(open(path)) if os.path.exists(path) else {}
+    except ValueError:
+        cfg = {}
+    if verb == "get":
+        if key in cfg:
+            print(cfg[key])
+        return 0
+    if verb == "set":
+        try:
+            v = float(args[2])
+        except ValueError:
+            v = -1
+        if not (v > 0) or v != v or v == float("inf"):
+            print("ERROR: %s must be %s, not %r" % (key, SETTINGS[key], args[2]), file=sys.stderr); return 2
+        cfg[key] = int(v) if v == int(v) else round(v, 2)
+    else:
+        cfg.pop(key, None)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(cfg, f, indent=2)
+    print("%s %s%s" % ("set" if verb == "set" else "unset", key, " = %s" % cfg[key] if verb == "set" else ""))
+    return 0
+
+
 def main(argv):
+    if argv[:1] == ["config"]:
+        return run_config(argv[1:])
     if not argv or argv[0] != "check":
         print(__doc__); return 2
     flags = {"required": False, "quiet": False, "json": False, "save": False}
