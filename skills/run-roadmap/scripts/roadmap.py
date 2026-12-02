@@ -9,9 +9,10 @@ usage: roadmap.py [--file ROADMAP.md] <command>
   note <id> <text>           append a line to Notes
   split <id> <title> <done-when> <title> <done-when> ...
                              turn an unstarted item into a container with 2+ parts, [id.1], [id.2] ...
-  init --goal TEXT [--stack TEXT] [--check CMD]... [--never-run TEXT]... [--never-read TEXT]...
+  init --goal TEXT [--stack TEXT] [--check CMD]... [--size-ignore PATTERN]... [--never-run TEXT]... [--never-read TEXT]...
        [--override TEXT]... [--note TEXT]... [--inbox TEXT]...
                              create ROADMAP.md from the template for a new project; refuses if one exists
+  size-ignore                print the patterns on the `Size ignore:` lines of Constraints, one per line
   sync [--dry-run]           read each review item's PR with gh, print one JSON line per item, and apply:
                                merged -> done | closed unmerged -> todo | new changes requested -> todo + comments in Notes
 
@@ -362,14 +363,34 @@ def run_sync(path, text, dry):
     return 3 if failed else 0
 
 
+def size_ignore(text):
+    """Patterns from every `- Size ignore:` line in the Constraints section, comma-separated, in file order."""
+    out, in_constraints = [], False
+    for line in text.splitlines():
+        if re.match(r"^## Constraints\s*$", line):
+            in_constraints = True
+            continue
+        if line.startswith("## "):
+            in_constraints = False
+        m = in_constraints and re.match(r"^- Size ignore:\s*(.*)$", line)
+        if m:
+            for p in m.group(1).split(","):
+                p = p.strip()
+                p = p[2:] if p.startswith("./") else p
+                if p:
+                    out.append(p)
+    return out
+
+
 # ---- init: first-use roadmap from the template -------------------------------------------------------------
 
-INIT_FLAGS = {"--goal": "goal", "--stack": "stack", "--check": "check", "--never-run": "never_run",
+INIT_FLAGS = {"--goal": "goal", "--stack": "stack", "--check": "check", "--size-ignore": "size_ignore", "--never-run": "never_run",
               "--never-read": "never_read", "--override": "override", "--note": "note", "--inbox": "inbox"}
-CONSTRAINT_KEYS = [("stack", "Stack"), ("check", "Check"), ("never_run", "Never run"), ("never_read", "Never read"),
+CONSTRAINT_KEYS = [("stack", "Stack"), ("check", "Check"), ("size_ignore", "Size ignore"), ("never_run", "Never run"), ("never_read", "Never read"),
                    ("override", "Override"), ("note", "Note")]
-KEYS_COMMENT = ("<!-- Keys: Review, Stack, Check (one command each, run by the verifier), Never run, Never read, "
-                "Override, Note. The builder and verifier read this section before they act. Edit it freely. -->")
+KEYS_COMMENT = ("<!-- Keys: Review, Stack, Check (one command each, run by the verifier), Size ignore (files that do not "
+                "count toward the 500-line limit: lockfiles, generated code; a name or a path pattern; recorded when "
+                "an item starts), Never run, Never read, Override, Note. The builder and verifier read this section before they act. Edit it freely. -->")
 
 
 def run_init(path, argv):
@@ -392,6 +413,13 @@ def run_init(path, argv):
     t = read(str(template))
     bullets = ["- Review: human   <!-- human | auto (auto is reserved, not built yet) -->"]
     for key, label in CONSTRAINT_KEYS:
+        if key == "size_ignore":
+            if any("," in v for v in vals[key]):
+                print("ERROR: a --size-ignore pattern cannot contain a comma", file=sys.stderr)
+                return 2
+            if vals[key]:
+                bullets.append("- Size ignore: " + ", ".join(v for v in vals[key] if v))
+            continue
         bullets += ["- %s: %s" % (label, v) for v in vals[key] if v]
     inbox = [t_ for t_ in vals["inbox"] if t_]
     sections = [
@@ -423,6 +451,9 @@ def main(argv):
     cmd, args = argv[0], argv[1:]
     if cmd == "init":
         return run_init(path, args)
+    if cmd == "size-ignore":
+        print("\n".join(size_ignore(read(path) if os.path.exists(path) else "")))
+        return 0
     text = read(path)
 
     if cmd == "lint":

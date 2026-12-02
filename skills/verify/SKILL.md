@@ -18,7 +18,7 @@ Scripts live in `scripts/` next to this file. Run them from the project root. `<
 | ID | Rule | Check |
 | --- | --- | --- |
 | R6 | The build adds no `.md` file anywhere except its own report `.bstack/reports/<id>.md` | `scripts/check-docs.sh <id> <base>` |
-| R7 | The build changes under 500 non-test lines (added + deleted) | `scripts/check-size.sh <base> 500` |
+| R7 | The build changes under 500 non-test lines (added + deleted). Files that match `Size ignore:` in the Constraints, as recorded when the item started, such as lockfiles and generated code, are counted apart. A human waiver for the item turns an over-limit result into `WAIVED`, with the human's reason | `scripts/check-size.sh <base> 500 <id>` |
 | R8 | The report has exactly What changed (at most 6 bullets, no code details) and Tradeoffs (at most 3 bullets, each `X over Y: cost`, or `- None`). Its id is a roadmap item with no parts | `scripts/check-report.sh <id>` |
 | R9 | Your verification file has the required shape and every row points at a real, non-empty file in the local evidence directory | `scripts/check-verification.sh <id>` |
 | R10 | `ROADMAP.md` lints clean: sections, ids, statuses, fields, and items in order | `python3 ../run-roadmap/scripts/roadmap.py lint` |
@@ -65,7 +65,8 @@ Verdict: PASS | FAIL | INCONCLUSIVE   (advisory; the human decides)
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Rules R6-R8, R10, R11 | pass | .git/bstack/evidence/3.1/rules.txt |
+| Rules R6, R8, R10, R11 | pass | .git/bstack/evidence/3.1/rules.txt |
+| Size: 420 non-test lines, 2400 ignored (uv.lock) | pass | .git/bstack/evidence/3.1/rules.txt |
 | `pytest -q` | 41 passed, 0 failed | .git/bstack/evidence/3.1/pytest.txt |
 | Real behavior: init writes a roadmap that lints clean | pass | .git/bstack/evidence/3.1/m4.txt |
 
@@ -76,7 +77,7 @@ Not verified: naming of the new flag
 ```
 
 - **One table, no headings.** The PR body supplies the Verification heading. The table header is exactly as shown. The last cell of every row is one evidence path in the local evidence directory and nothing else. R9 opens each one.
-- **Passing rules are one row.** R6, R7, R8, R10 and R11 share `rules.txt` and one row named `Rules ...` that lists the rules in it. A rule that fails gets its own row with its result and `FAIL`, and the verdict is `FAIL`.
+- **Passing rules are one row.** R6, R7, R8, R10 and R11 share `rules.txt` and one row named `Rules ...` that lists the rules in it. A rule that fails gets its own row with its result and `FAIL`, and the verdict is `FAIL`. If R7 ignored any lines, R7 gets its own row with both counts and the file names, such as `Size: 420 non-test lines, 2400 ignored (uv.lock, src/gen/*)`, so the exclusion is visible. If R7 printed `WAIVED`, R7 gets its own row with result `waived` and the human's reason, such as `Size: 1204 non-test lines, limit 500, WAIVED by human: initial scaffold`. A waiver alone does not make the verdict FAIL, and you never create or edit a waiver.
 - **Four optional lines, once each, in this order:** `CI-covered:`, `Not run:`, `Findings:`, `Not verified:`. Leave a line out when it has nothing to say. Do not write `None` or `n/a`. `Not run:` names only a method that applied and could not run. `Not verified:` is what the human should still look at, such as polish, naming or design fit.
 - **INCONCLUSIVE** means a rule or method that applies could not run. A confident report with no evidence paths is a failed report.
 

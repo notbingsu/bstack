@@ -13,7 +13,7 @@ Do not read the `verify` skill. A separate verifier checks your work against its
 ## Build contract
 
 - **One item.** Your brief names one roadmap item id, such as `[3.1]`. Build exactly that item and nothing else. If it has parts in `ROADMAP.md`, or you expect the build to pass 500 changed lines excluding tests, stop before writing code and tell your parent it needs splitting.
-- **Under 500 lines.** Count lines added plus lines deleted, excluding tests. Stay under 500. If you pass it, stop and report. Do not push through.
+- **Under 500 lines.** Count lines added plus lines deleted, excluding tests and any file that the `Size ignore:` line in the Constraints names, such as a lockfile. Stay under 500. Never add to `Size ignore:` yourself. If you pass it, stop and report. Do not push through, unless your brief says the human waived the size limit for this item. Never waive it yourself.
 - **No docs.** Create no `.md` file except the report below. Do not write READMEs, notes, plans, changelogs, or design docs. Put explanations in the report or in nothing.
 - **Read the Constraints.** Read the Constraints section of `ROADMAP.md` before you start. It holds this project's limits.
 - **Stay in scope.** Edit only the files your brief names. Report anything outside them instead of editing it.

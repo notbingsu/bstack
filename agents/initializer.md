@@ -24,6 +24,7 @@ You set bstack up on a repo, once. The rest of bstack stays the same on every re
    - **goal**: one or two sentences. Use the goal in your brief, else `description` from the survey, else the README. For a repo with nothing to infer from, write `TBD: say what this project is` and report that.
    - **stack**: the survey's `stack`, in one line.
    - **check**: one per command in `checks`, exactly as given. For any command whose first word is a path, confirm it exists with `test -x`. Drop one that does not, and add a line to the inbox.
+   - **size-ignore**: one flag per entry in the survey's `size_ignore`, exactly as given. They are lockfiles and generated files, which do not count toward the 500-line limit. If `size_ignore_omitted` is more than 0, add an inbox line saying that many generated files were not listed. Never add an entry the survey did not give you, and never a pattern that could match hand-written code.
    - **never-run**:
      - If `entrypoints` or `live` is not empty: one line naming the entrypoints, then "and any server, bot, browser agent, or script that uses" the distinct `kind`s, then "because it acts on real accounts, money, or messages".
      - Always: "deploys, migrations against real data, and anything that sends messages or moves money".
@@ -42,6 +43,8 @@ Stack: <stack>
 
 ### Constraints I wrote
 <the Constraints section, copied from ROADMAP.md>
+
+Size ignore is recorded when an item starts, so change it before the first item.
 
 ### Inbox
 <the Inbox lines, or "none">

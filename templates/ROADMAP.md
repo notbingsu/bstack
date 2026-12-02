@@ -10,7 +10,7 @@ One or two sentences: what this project is and what "finished" looks like.
 
 - Review: human   <!-- human | auto (auto is reserved, not built yet) -->
 
-<!-- Keys: Review, Stack, Check (one command each, run by the verifier), Never run, Never read, Override, Note. The builder and verifier read this section before they act. Edit it freely. -->
+<!-- Keys: Review, Stack, Check (one command each, run by the verifier), Size ignore (files that do not count toward the 500-line limit: lockfiles, generated code; a name or a path pattern; recorded when an item starts), Never run, Never read, Override, Note. The builder and verifier read this section before they act. Edit it freely. -->
 
 ## Items
 
