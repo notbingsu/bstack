@@ -32,7 +32,7 @@ The user is stuck or unsure. Find out where the run actually is, say what is wro
 | `open-pr.sh`: "must be 'review'" | The item is still `doing`. | `roadmap.py set <id> status review`, then run it again. |
 | `open-pr.sh`: "refusing to commit possible secrets" | A changed file looks like a secret. | Add it to `.gitignore` or remove it. Never commit it. |
 | `check-size.sh` FAIL | The build is 500 or more non-test lines. | `git stash -u`, switch to the base branch, `roadmap.py split` the item, start part 1. |
-| `check-report.sh` or `check-verification.sh` FAIL | The report or the verification file has the wrong shape. | Rewrite it to the shape the message names. Do not weaken the check. |
+| `check-report.sh`, `check-verification.sh` or `check-pr-body.sh` FAIL | The report or the verification file has the wrong shape, or the PR body is over 40 lines. | Rewrite it to the shape the message names, and shorten What changed, Tradeoffs or the table for a length failure. Do not weaken the check. |
 | Item `blocked` | Three failed rounds or a human call. | Read `Notes`, fix the cause, then `roadmap.py set <id> status todo`. |
 | `sync` shows `error` or exit 3 | `gh` could not read the PR. | `gh auth status`, check network and the `PR` URL, run `roadmap.py sync` again. |
 | Item is `todo` on the base branch but a `bstack/<id>-…` branch exists | Status ships in the PR, so the base lags. | Nothing is wrong. `start-item.sh <id>` resumes the branch. |

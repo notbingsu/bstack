@@ -12,9 +12,9 @@ ROADMAP.md  ->  builder  ->  verifier  ->  PR for you  ->  you merge  ->  next i
                             evidence)      verification)     merges)
 ```
 
-- **The builder** reads your taste (`bstack:taste`) and nothing about the checks. It makes the smallest change that meets the item's `Done when`, and writes a four-section build report: Goal, What changed, Architectural decision, Limitations.
-- **The verifier** is a fresh agent that reads only the rules (`bstack:verify`), never the taste. It runs the rules and the project's tests, saves the raw output, and writes the Verification section.
-- **The PR body** is the build report with the Verification section appended, copied verbatim by a script, not paraphrased. You review the PR; CI covers whatever CI covers.
+- **The builder** reads your taste (`bstack:taste`) and nothing about the checks. It makes the smallest change that meets the item's `Done when`, and writes a short build report: What changed and Tradeoffs.
+- **The verifier** is a fresh agent that reads only the rules (`bstack:verify`), never the taste. It runs the rules and the project's checks, saves the raw output locally, and writes a short Verification section.
+- **The PR body** is a one-minute briefing of at most 40 lines: Why (from the item), What changed, Tradeoffs, Verification. A script assembles it and rule R11 refuses a longer one. The raw evidence stays on your machine. You review the PR; CI covers whatever CI covers.
 - **Progress lives on the roadmap items.** Finished items stay in the file with their status updated. There is no separate log.
 
 ## Requirements
@@ -90,13 +90,13 @@ One file, read top to bottom. Items look like this:
 | --- | --- | --- |
 | `ROADMAP.md` | status, `Base`, `PR`, `Notes`, splits | yes, in the PR |
 | `.bstack/reports/<id>.md` | the build report | yes |
-| `.bstack/evidence/<id>/` | raw check outputs, `verification.md`, `files.txt` | yes |
+| `.git/bstack/evidence/<id>/` | raw check outputs, `verification.md`, `files.txt` | no, local only: it is inside `.git` |
 | `bstack/<id>-<slug>` | one git branch per item | pushed to `origin` |
 | `.git/bstack/trace-*.txt` | help traces, see below | no, never |
 
 The builder may create **no other `.md` file**. Rule R6 checks that.
 
-**bstack never:** merges a PR, force-pushes, deletes a branch, or commits a file that looks like a secret. It stages only the files the build touched, plus the report, the evidence and `ROADMAP.md`. Anything else left dirty is reported and left alone.
+**bstack never:** merges a PR, force-pushes, deletes a branch, or commits a file that looks like a secret. It stages only the files the build touched, plus the report and `ROADMAP.md`. Anything else left dirty is reported and left alone.
 
 ## The rules the verifier checks
 
@@ -104,11 +104,12 @@ The builder may create **no other `.md` file**. Rule R6 checks that.
 | --- | --- |
 | R6 | The build adds no `.md` file except its own report |
 | R7 | The build changes under 500 non-test lines (added + deleted) |
-| R8 | The report has exactly the four sections, its Goal is an exact roadmap item, What changed has no code details, Limitations are one-line bullets |
-| R9 | The verification file has the required shape and every non-CI check points at a real evidence file |
+| R8 | The report has exactly What changed (at most 6 bullets, no code details) and Tradeoffs (at most 3 bullets, each `X over Y: cost`). Its id is a roadmap item with no parts |
+| R9 | The verification file has the required shape and every row points at a real local evidence file |
 | R10 | `ROADMAP.md` lints clean |
+| R11 | The PR body is at most 40 lines, with only the headings Why, What changed, Tradeoffs, Verification, none empty |
 
-It also runs the project's tests and the item's own `Verify:` command, and exercises the change as a user would. Checks CI already runs are shown as one line. Everything else is shown with its command, result and evidence path. Anything it could not run is listed under `Not run`. A confident report with no evidence paths fails R9.
+It also runs the project's `Check:` commands and the item's own `Verify:` command, and exercises the change as a user would. The PR shows one table: the rules as one row, then each other check with its result and where its raw output is saved. Checks CI already runs go on one line. Anything it could not run is named under `Not run:`. A confident report with no evidence paths fails R9.
 
 ## Skills, agents, scripts
 

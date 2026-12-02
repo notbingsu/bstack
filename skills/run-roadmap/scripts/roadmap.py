@@ -4,7 +4,7 @@
 usage: roadmap.py [--file ROADMAP.md] <command>
   lint                       check the whole file; exit 1 on any error
   next                       print the first item that is not done: <id> TAB <status> TAB <title>
-  get  <id> <field>          print one field's value
+  get  <id> <field>          print one field's value, or the heading `[id] Title` for field `heading`
   set  <id> <field> <value>  set a single-line field; Status moves are validated
   note <id> <text>           append a line to Notes
   split <id> <title> <done-when> <title> <done-when> ...
@@ -447,6 +447,9 @@ def main(argv):
 
     if cmd == "get" and len(args) == 2:
         it = find(items, args[0])
+        if args[1].lower() == "heading":
+            print("[%s] %s" % (it.id, it.title))
+            return 0
         print(it.value(lines, canon(args[1])))
         return 0
 

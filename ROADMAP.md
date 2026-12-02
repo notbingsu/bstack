@@ -41,12 +41,11 @@ Not on the roadmap. Agents do not work these. Move a line up into Items yourself
 - [ ] `Review: auto` switch: let the rules decide instead of the human, once they carry the decision.
 - [ ] Enforce verifier independence: separate worktree or a hook, since its Bash can still edit files today.
 - [ ] Pin models per role for builder and verifier.
-- [ ] Link evidence paths in the PR body to the pushed files, since they are plain repo paths today.
+- [ ] Move build reports and verification evidence into an external tracker such as Notion or Linear, and link them from the PR. Evidence is local-only today, so a reviewer on another machine cannot open the paths in the PR table.
+- [ ] Add a `Blast radius` line to the PR body, written by the verifier.
 - [ ] Stacked PRs, so the next item can start before the previous PR is merged.
 
 **Plugin**
-- [ ] Create the bstack git repo and remote, then add its URL as `repository` in plugin.json. `/bstack:help` uses it to say where a bug report goes.
-- [ ] Add an icon: a square PNG, 512 to 2048 px, at `.claude-plugin/icon.png`.
 - [ ] Automated tests for the scripts and `roadmap.py`, using scratch git repos and a stub `gh`, so they stop being manual.
 - [ ] Run the whole loop once on a real project and real GitHub.
 - [ ] Add `reflect` and `correct` skills that turn repeated failures into rules.

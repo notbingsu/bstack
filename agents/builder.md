@@ -23,23 +23,17 @@ Do not read the `verify` skill. A separate verifier checks your work against its
 
 ## Build report
 
-Write `.bstack/reports/<id>.md` with exactly these four sections, in this order, and no others. Then reply with only its path.
+Write `.bstack/reports/<id>.md` with exactly these two sections, in this order, and no others. Then reply with only its path.
 
 ```
-## Goal
-[<id>] <exact roadmap item title>
-
 ## What changed
 - <high-level description of behavior or structure that changed>
 
-## Architectural decision
-- <the choice made> over <the alternative>, because <reason>
-
-## Limitations
-- <the decision above it comes from>: <the con, one short line>
+## Tradeoffs
+- <the choice made> over <the alternative>: <the cost, in one short line>
 ```
 
-- **Goal:** one line, copied exactly from the item's heading in `ROADMAP.md`.
-- **What changed:** plain-language bullets about behavior and structure. No code, no backticks, no function names, no `file:line` references. A reader should understand the change without opening the diff.
-- **Architectural decision:** only choices that shape the design or that a reasonable engineer could have made differently. Skip the obvious ones.
-- **Limitations:** one bullet per downside your decisions introduce, each under 160 characters and naming the decision it comes from. These are costs the human may refuse, so state them plainly. If there are none, write `- None`.
+The PR title is the item's heading, and its Why comes from the item's `Why:` field, so you write neither. The report becomes most of the PR body, which is a one-minute briefing of at most 40 lines. Keep it short.
+
+- **What changed:** at most 6 bullets, each under 160 characters. Plain language about behavior and structure. No code, no backticks, no function names, no `file:line` references. A reader should understand the change without opening the diff.
+- **Tradeoffs:** at most 3 bullets, each under 160 characters, in the form above. List only a choice that shapes the design or that a reviewer would otherwise ask about, and state its cost plainly, because the human may refuse that cost. If there is none, write `- None`.
