@@ -87,7 +87,7 @@ A verification verdict of `FAIL` is not retried forever: the third in a row bloc
 - Never merge a PR, and never start an item before the previous item's PR is merged. The next item builds on it.
 - Nothing marks an item `done`. It is read from a merged PR, or from the commit that landed it. `Status: done` in the file is a pin only the human writes.
 - Out-of-scope discoveries go to Inbox as new lines. Do not detour unless they block the item.
-- Never move anything from Parked or Inbox into Items. Only the human does that.
+- Never move anything from Parked or Inbox into Items, and never add an item yourself. Only the human does that, through `/bstack:add-item`, which confirms every item with them first.
 - Change items only through `roadmap.py`, splits included. Never edit the file by hand. Never write `Status`, `Base` or `PR` into an item.
 
 ## Final reply

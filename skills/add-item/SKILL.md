@@ -20,18 +20,26 @@ An item is one change a reviewer can read in a minute, under 500 non-test lines,
    - **Done when:** a checkable predicate. Name the observable result and how it is checked: a command and its exit code, an output, a status code, a file that exists. Words like "works", "is better" and "is clean" are not predicates. Include the edge the user cares about, such as "text output stays byte-identical".
    - **Verify:** one local command that exits 0 on success, if there is one. It must be allowed by the Constraints: never one under `Never run`, and prefer a command already listed as a `Check:`. Leave it out when none fits.
    - **Notes:** only limits the user actually gave, such as "no new dependencies". Never your own guesses.
-5. **Add it.** For each item, in order, run:
+5. **Draft it, without writing.** The roadmap drives all later work, so nothing is added until the user says yes. For each item, in order, run:
 
    ```
-   python3 <plugin>/skills/run-roadmap/scripts/roadmap.py add --title "<title>" --done-when "<predicate>" [--why "<why>"] [--verify "<command>"] [--notes "<note>"] [--after <id>]
+   python3 <plugin>/skills/run-roadmap/scripts/roadmap.py add --dry-run --title "<title>" --done-when "<predicate>" [--why "<why>"] [--verify "<command>"] [--notes "<note>"] [--after <id>]
    ```
 
-   It appends to Items with the next free id and refuses anything that would leave the file invalid. Use `--after <id>` only when the user wants it to run before the items already there. When adding several items, add them in order and pass `--after <the id just printed>` for each one after the first, so they stay together. Never edit `ROADMAP.md` by hand.
-6. **Reply.** For each item: its id, title, and `Done when`, so the user can check the predicate. Name every assumption you made. Tell them how to change one: `roadmap.py set <id> done-when "<new>"`. Then say the next command: `/bstack:run-roadmap`.
+   It prints the exact text that would be written, and refuses a draft that would leave the file invalid. Fix those first. Use `--after <id>` only when the user wants it to run before the items already there. When there are several items, number them in your reply from the id the first dry run prints, one after another.
+6. **Ask, and wait.** Show every drafted item exactly as it will appear in `ROADMAP.md`, in run order. Name each assumption you made, especially in a `Done when`. Then ask with `AskUserQuestion`, one question, with these options and the first marked as recommended:
+   - **Add as drafted (Recommended)**
+   - **Change something**: the user says what. Redraft from step 4 and ask again.
+   - **Cancel**: add nothing.
+
+   Add nothing before the answer. A user's original request to "add this" is not the confirmation, because it came before they saw the predicate. Each time the skill runs, ask again, even for a repeat of an earlier request. If there is nobody to ask (a headless run, a `/loop` tick, no `AskUserQuestion`), do not add anything: print the drafts and stop with `needs input: confirm these items before they are added`.
+7. **Add, once confirmed.** Run the same commands without `--dry-run`, in order. When there are several, pass `--after <the id just printed>` for each one after the first so they stay together. Never edit `ROADMAP.md` by hand. If the roadmap changed since the draft and an add is refused, redraft and ask again.
+8. **Reply.** For each item that was added: its id and title. Say how to change one: `roadmap.py set <id> done-when "<new>"`. Then say the next command: `/bstack:run-roadmap`.
 
 ## Never
 
 - Move a line from Inbox or Parked into Items on your own. If the user points at one, add it as a new item from what they said, and leave the original line for them to delete.
 - Change an item that has started. Only items with no branch are fair game, and only if the user asks. `roadmap.py status` tells you which.
+- Add an item the user has not seen in its final form and confirmed in this run of the skill.
 - Start building, run the project's checks, or start a server to test your predicate. You read the code. You do not run it.
 - Write a predicate you cannot imagine a command settling. Ask the one question, or split the work until you can.

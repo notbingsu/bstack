@@ -167,7 +167,7 @@ It also runs the project's `Check:` commands and the item's own `Verify:` comman
 | | |
 | --- | --- |
 | `/bstack:setup` | checks and fixes the connections bstack needs, see below |
-| `/bstack:add-item` | turns a requirement you describe into roadmap items with a checkable `Done when`, sized so each is one reviewable change |
+| `/bstack:add-item` | turns a requirement you describe into roadmap items with a checkable `Done when`, sized so each is one reviewable change. It shows you the exact text and adds nothing until you confirm, every time |
 | `/bstack:run-roadmap` | the orchestrator: preflight, read status, pick, build, verify, open the PR |
 | `/bstack:help` | when you are stuck, see below |
 | `bstack:taste` | your code and writing preferences, read by the builder only |

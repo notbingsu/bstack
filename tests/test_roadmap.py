@@ -205,6 +205,46 @@ class Add(RepoCase):
         self.assertIn("no 'Done when'", p.stdout)
         self.assertEqual(self.read("ROADMAP.md"), before)
 
+    def test_dry_run_shows_the_exact_text_and_writes_nothing(self):
+        self.fresh()
+        self.add("--title", "One", "--done-when", "a")
+        before = self.read("ROADMAP.md")
+        p = self.add("--dry-run", "--title", "Two", "--done-when", "b", "--why", "because", "--verify", "pytest", "--after", "1")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("would add [2] Two, right after [1]. Nothing was written", p.stdout)
+        self.assertIn("### [2] Two\n- Why: because\n- Done when: b\n- Verify: `pytest`", p.stdout)
+        self.assertEqual(self.read("ROADMAP.md"), before)
+        real = self.add("--title", "Two", "--done-when", "b", "--why", "because", "--verify", "pytest", "--after", "1")
+        self.assertEqual(real.stdout.strip(), "added [2] Two", "the dry run predicted the id the real add used")
+        self.assertIn(p.stdout.split("Nothing was written:\n")[1].strip(), self.read("ROADMAP.md"), "and the text it showed is the text written")
+
+    def test_dry_run_still_refuses_what_a_real_add_would_refuse(self):
+        self.fresh()
+        for args in (("--title", "x"), ("--title", "a\nb", "--done-when", "x"), ("--title", "a", "--done-when", "x", "--after", "9")):
+            self.assertEqual(self.add("--dry-run", *args).returncode, 2, args)
+        self.write("ROADMAP.md", roadmap_text("### [1] A\n- Why: no predicate\n"))
+        self.assertEqual(self.add("--dry-run", "--title", "B", "--done-when", "x").returncode, 1)
+
+    def test_a_title_that_would_open_a_comment_is_refused_by_both_dry_run_and_add(self):
+        self.fresh()
+        before = self.read("ROADMAP.md")
+        for args in (("--dry-run",), ()):
+            p = self.add(*args, "--title", "Oops <!-- hide the rest", "--done-when", "x")
+            self.assertEqual(p.returncode, 1, args)
+            self.assertIn("REFUSED", p.stdout)
+        self.assertEqual(self.read("ROADMAP.md"), before)
+
+    def test_the_skill_cannot_lose_its_confirmation_step_unnoticed(self):
+        with open(os.path.join(ROOT, "skills", "add-item", "SKILL.md")) as f:
+            text = f.read()
+        draft, ask, add = text.index("add --dry-run"), text.index("AskUserQuestion"), text.index("Add, once confirmed")
+        self.assertLess(draft, ask)
+        self.assertLess(ask, add, "the question comes after the draft and before the write")
+        for must in ("Add nothing before the answer", "needs input: confirm these items", "ask again, even for a repeat"):
+            self.assertIn(must, text)
+        with open(os.path.join(ROOT, "skills", "run-roadmap", "SKILL.md")) as f:
+            self.assertIn("never add an item yourself", f.read(), "the orchestrator must not add items")
+
     def test_it_works_on_a_roadmap_with_items_and_no_blank_line_before_inbox(self):
         self.repo_setup(roadmap=ONE)
         self.assertEqual(self.add("--title", "Next", "--done-when", "x").returncode, 0)

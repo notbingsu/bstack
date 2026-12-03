@@ -17,8 +17,9 @@ usage: roadmap.py [--file ROADMAP.md] <command>
   feedback <id>              print the review comments added to the PR since its last push, one per line
   set  <id> <field> <value>  set a single-line field. Status can only be set to blocked or todo (todo unblocks)
   note <id> <text>           append a line to Notes
-  add --title T --done-when D [--why W] [--verify CMD] [--notes N] [--after ID]
-                             append a new item to Items (or right after item ID and its parts), with the next free id. Prints the id
+  add --title T --done-when D [--why W] [--verify CMD] [--notes N] [--after ID] [--dry-run]
+                             append a new item to Items (or right after item ID and its parts), with the next free id. Prints the id.
+                             --dry-run prints the exact text that would be written and writes nothing
   split <id> <title> <done-when> <title> <done-when> ...
                              turn an unstarted item into a container with 2+ parts, [id.1], [id.2] ...
   init --goal TEXT [--stack TEXT] [--check CMD]... [--size-ignore PATTERN]... [--never-run TEXT]... [--never-read TEXT]...
@@ -281,6 +282,8 @@ ADD_FLAGS = {"--title": "title", "--done-when": "done", "--why": "why", "--verif
 
 
 def run_add(path, text, argv):
+    dry = "--dry-run" in argv
+    argv = [a for a in argv if a != "--dry-run"]
     vals = {}
     i = 0
     while i < len(argv):
@@ -323,6 +326,16 @@ def run_add(path, text, argv):
         if value:
             block.append("- %s: %s" % (label, value))
     lines[at:at] = block
+    if dry:
+        fresh = [e for e in lint_text("\n".join(lines))[0] if e not in errors]
+        if fresh:
+            print("REFUSED: this item would leave the roadmap invalid:")
+            show(path, fresh)
+            return 1
+        where = ("right after [%s]" % vals["after"]) if vals.get("after") else "at the end of Items"
+        print("would add [%s] %s, %s. Nothing was written:" % (new_id, vals["title"], where))
+        print("\n".join(block[1:]))
+        return 0
     save(path, text, lines)
     print("added [%s] %s" % (new_id, vals["title"]))
     return 0
