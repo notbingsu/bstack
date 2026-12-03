@@ -21,6 +21,9 @@ usage: roadmap.py [--file ROADMAP.md] <command>
                              append a new item to Items (or right after item ID and its parts), with the next id that neither
                              the file nor git has ever used. Prints the id.
                              --dry-run prints the exact text that would be written and writes nothing
+  move <id> --before ID | --after ID | --first [--dry-run]
+                             move an unstarted item, with its parts, to a new place. Ids are never renumbered. Refuses an item
+                             that has a branch, a PR or a landed commit, and any order that fails lint. Only /bstack:add-item uses it
   split <id> <title> <done-when> <title> <done-when> ...
                              turn an unstarted item into a container with 2+ parts, [id.1], [id.2] ...
   init --goal TEXT [--stack TEXT] [--check CMD]... [--size-ignore PATTERN]... [--never-run TEXT]... [--never-read TEXT]...
@@ -30,7 +33,7 @@ usage: roadmap.py [--file ROADMAP.md] <command>
 
 Fields: status why done-when verify notes (base and pr are read-only). Constraints may set `Tracker: git` (the default).
 Linear and Notion are not built, so `Tracker: linear` or `notion` falls back to git with a warning on stderr.
-add, set, note and split refuse to write a roadmap that has an error the file did not have before.
+add, set, note, move and split refuse to write a roadmap that has an error the file did not have before.
 Exit: 0 ok, 1 lint or rule failure, 2 usage, 3 status or lint could not read GitHub for an item that needed it (git-only answers
 still print; lint names the checks that could not run). With no origin, the PR checks are skipped.
 Test hook: ROADMAP_GH=<path> replaces the gh binary.
@@ -299,6 +302,27 @@ def save(path, old_text, new_lines, f=None):
     write_atomic(path, "\n".join(new_lines))
 
 
+def family(items, id_):
+    """The item and its parts, in file order. A part is [id.N]."""
+    return [it for it in items if it.id == id_ or it.id.startswith(id_ + ".")]
+
+
+def slot(lines, items, span, how, anchor=None):
+    """The line to insert a new block at, so it sits `how` (end | after | before | first) the anchor and its parts, after trimming blank lines."""
+    lo, hi = span["Items"]
+    if how == "after":
+        at = max(item_range(lines, items, it)[1] for it in family(items, find(items, anchor).id))
+    elif how == "before":
+        at = find(items, anchor).start
+    elif how == "first":
+        at = items[0].start if items else hi
+    else:
+        at = hi
+    while at > lo + 1 and not lines[at - 1].strip():
+        at -= 1
+    return at
+
+
 # ---- add: a new item, written the one way the file stays valid ---------------------------------------------
 
 ADD_FLAGS = {"--title": "title", "--done-when": "done", "--why": "why", "--verify": "verify", "--notes": "notes", "--after": "after"}
@@ -333,14 +357,7 @@ def run_add(path, text, argv):
     f = facts(path)
     top = [int(i.split(".")[0]) for i in [it.id for it in items] + sorted(f.reserved()) if ID_RE.match(i)]
     new_id = str(max(top or [0]) + 1)
-    lo, hi = span["Items"]
-    at = hi
-    if vals.get("after"):
-        anchor = find(items, vals["after"])
-        mine = [it for it in items if it.id == anchor.id or it.id.startswith(anchor.id + ".")]
-        at = max(item_range(lines, items, it)[1] for it in mine)
-    while at > lo + 1 and not lines[at - 1].strip():
-        at -= 1
+    at = slot(lines, items, span, "after" if vals.get("after") else "end", vals.get("after"))
     verify = vals.get("verify", "")
     if verify and "`" not in verify:
         verify = "`%s`" % verify
@@ -362,6 +379,76 @@ def run_add(path, text, argv):
         return 0
     save(path, text, lines, f)
     print("added [%s] %s" % (new_id, vals["title"]))
+    return 0
+
+
+# ---- move: reorder an unstarted item. Only /bstack:add-item calls it; run-roadmap never reorders -------------
+
+def run_move(path, text, argv):
+    dry = "--dry-run" in argv
+    argv = [a for a in argv if a != "--dry-run"]
+    how = anchor = None
+    if len(argv) == 2 and argv[1] == "--first":
+        how = "first"
+    elif len(argv) == 3 and argv[1] in ("--before", "--after"):
+        how, anchor = argv[1][2:], argv[2]
+    if how is None:
+        print("ERROR: usage: move <id> --before ID | --after ID | --first [--dry-run]", file=sys.stderr)
+        return 2
+    errors, _, _, leaves = lint_text(text)
+    if errors:
+        show(path, errors)
+        return 1
+    parsed = parse(text)
+    lines, items = parsed[0], parsed[4]
+    it = find(items, argv[0])
+    mine = family(items, it.id)
+    ids = {m.id for m in mine}
+
+    def refuse(why):
+        print("REFUSED: " + why)
+        return 1
+
+    if "." in it.id:
+        return refuse("[%s] is a part of [%s], and parts move with their item" % (it.id, it.id.split(".")[0]))
+    if anchor is not None:
+        a = find(items, anchor)
+        if a.id in ids:
+            return refuse("[%s] cannot go %s itself or its own part [%s]" % (it.id, how, a.id))
+        if "." in a.id:
+            return refuse("[%s] is a part of [%s]: name that item instead" % (a.id, a.id.split(".")[0]))
+    f = facts(path)
+    started = (["has branch %s" % b[0] for b in f.branches if b[2] in ids]
+               + ["has the commit [%s] %s on the default branch" % c for c in f.commits if c[0] in ids]
+               + ["has PR %s" % r["pr"] for lf in leaves if lf.id in ids for r in derive(text, only=lf.id, ctx=f.ctx)[0] if r["pr"]])
+    if started:
+        return refuse("[%s] is not unstarted: it %s. Only an item with no branch, PR or landed commit can move" % (it.id, started[0]))
+
+    new = list(lines)
+    s, e = min(m.start for m in mine), max(item_range(lines, items, m)[1] for m in mine)
+    while e > s and not new[e - 1].strip():
+        e -= 1
+    block = new[s:e]
+    del new[s - 1 if s > 0 and not new[s - 1].strip() else s:e]  # the block and the blank line before it
+    span2, items2 = parse("\n".join(new))[3:5]
+    at = slot(new, items2, span2, how, anchor)
+    new[at:at] = [""] + block
+    where = "first" if how == "first" else "right %s [%s]" % (how, anchor)
+    if "\n".join(new) == text:
+        print("[%s] is already %s. Nothing was written." % (it.id, where))
+        return 0
+    fresh = introduced(path, text, "\n".join(new), f)
+    if fresh:
+        print("REFUSED: moving [%s] %s would leave the roadmap invalid:" % (it.id, where))
+        show(path, fresh)
+        return 1
+    if dry:
+        print("would move [%s] %s, and nothing was written. Items would read:" % (it.id, where))
+        for o in parse("\n".join(new))[4]:
+            print("%s[%s] %s%s" % ("    " if "." in o.id else "  ", o.id, o.title, "   <- moved" if o.id in ids else ""))
+        return 0
+    write_atomic(path, "\n".join(new))
+    print("moved [%s] %s" % (it.id, where))
     return 0
 
 
@@ -619,6 +706,9 @@ def main(argv):
 
     if cmd == "add":
         return run_add(path, text, args)
+
+    if cmd == "move":
+        return run_move(path, text, args)
 
     if cmd == "note" and len(args) == 2:
         it, note = find(items, args[0]), args[1].strip()

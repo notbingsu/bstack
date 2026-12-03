@@ -36,10 +36,21 @@ An item is one change a reviewer can read in a minute, under 500 non-test lines,
 7. **Add, once confirmed.** Run the same commands without `--dry-run`, in order. When there are several, pass `--after <the id just printed>` for each one after the first so they stay together. Never edit `ROADMAP.md` by hand. If the roadmap changed since the draft and an add is refused, redraft and ask again.
 8. **Reply.** For each item that was added: its id and title. Say how to change one: `roadmap.py set <id> done-when "<new>"`. Then say the next command: `/bstack:run-roadmap`.
 
+## Reordering
+
+You are the only way the order of existing items changes. `/bstack:run-roadmap` never reorders, and nobody edits `ROADMAP.md` by hand. Use this when the user wants an item to run earlier or later.
+
+1. **Dry run.** `python3 <plugin>/skills/run-roadmap/scripts/roadmap.py move <id> --before <id> | --after <id> | --first --dry-run`. It prints the order that would result. It moves the item with its parts and never renumbers. It refuses an item that has a branch, a PR or a landed commit, a place above an item that is `doing` or `review`, and any result that fails lint. Read the reason aloud to the user when it refuses.
+2. **Ask, and wait.** Show the resulting order and ask with `AskUserQuestion`, as in step 6, with **Move as shown (Recommended)**, **Change something** and **Cancel**. Confirm every move first, every time the skill runs. With nobody to ask, move nothing and stop with `needs input: confirm this move before it is made`.
+3. **Move, once confirmed.** Run the same command without `--dry-run`.
+
+A new item that must run before others: add it first (steps 5 to 7), then dry-run the move for its new id and ask again, because the user has not yet seen the new position.
+
 ## Never
 
 - Move a line from Inbox or Parked into Items on your own. If the user points at one, add it as a new item from what they said, and leave the original line for them to delete.
 - Change an item that has started. Only items with no branch are fair game, and only if the user asks. `roadmap.py status` tells you which.
+- Move an item the user has not seen at its new place and confirmed in this run of the skill.
 - Add an item the user has not seen in its final form and confirmed in this run of the skill.
 - Start building, run the project's checks, or start a server to test your predicate. You read the code. You do not run it.
 - Write a predicate you cannot imagine a command settling. Ask the one question, or split the work until you can.
