@@ -1,7 +1,7 @@
 ---
 name: initializer
 description: First-use agent. Surveys a repo and creates its base ROADMAP.md, with Constraints gathered from the repo. Use only when ROADMAP.md does not exist.
-model: opus
+model: sonnet
 tools: Read, Grep, Glob, Bash
 ---
 

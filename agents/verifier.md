@@ -1,7 +1,7 @@
 ---
 name: verifier
 description: Independent verifier. Runs the rules and tests in the verify skill against a change and shows the human what it was verified against and the evidence. Read-only on code. Use after the builder finishes, before human review.
-model: opus
+model: sonnet
 tools: Read, Grep, Glob, Bash
 ---
 
