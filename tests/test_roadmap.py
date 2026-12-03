@@ -131,6 +131,87 @@ class Split(RepoCase):
         self.assertEqual(self.rm("split", "1", "only", "one").returncode, 2)
 
 
+class Add(RepoCase):
+    def fresh(self):
+        self.repo_setup()
+        self.rm("init", "--goal", "Ship it", "--inbox", "no CI found", check=True)
+
+    def add(self, *args):
+        return self.rm("add", *args)
+
+    def test_the_first_item_goes_into_a_new_roadmap_and_leaves_everything_else_alone(self):
+        self.fresh()
+        before = self.read("ROADMAP.md")
+        p = self.add("--title", "Add a health check", "--done-when", "GET /health returns 200")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "added [1] Add a health check"), p.stderr)
+        after = self.read("ROADMAP.md")
+        self.assertEqual(self.rm("lint").returncode, 0)
+        self.assertIn("### [1] Add a health check\n- Done when: GET /health returns 200\n", after)
+        self.assertEqual(after.split("## Inbox")[1], before.split("## Inbox")[1], "Inbox and Parked are never touched")
+        self.assertEqual(after.split("\n### [1] Add a health check")[0] + "\n", before.split("## Inbox")[0].rstrip("\n") + "\n\n", "the template comment and Constraints are kept")
+        self.assertEqual(self.status()["1"]["status"], "todo")
+
+    def test_ids_count_up_and_every_field_is_written(self):
+        self.fresh()
+        self.add("--title", "One", "--done-when", "a")
+        p = self.add("--title", "Two", "--done-when", "b", "--why", "unlocks three", "--verify", "pytest -q", "--notes", "no new deps")
+        self.assertEqual(p.stdout.strip(), "added [2] Two")
+        text = self.read("ROADMAP.md")
+        self.assertIn("### [2] Two\n- Why: unlocks three\n- Done when: b\n- Verify: `pytest -q`\n- Notes: no new deps\n", text)
+        self.assertLess(text.index("### [1]"), text.index("### [2]"))
+        self.add("--title", "Three", "--done-when", "c", "--verify", "`make check`")
+        self.assertIn("- Verify: `make check`\n", self.read("ROADMAP.md"), "a command already in backticks is not wrapped twice")
+        self.assertEqual(self.rm("get", "2", "verify").stdout.strip(), "`pytest -q`")
+
+    def test_after_puts_the_item_in_the_run_order_you_want_with_the_next_free_id(self):
+        self.fresh()
+        for t in ("One", "Two"):
+            self.add("--title", t, "--done-when", "x")
+        p = self.add("--title", "Urgent", "--done-when", "y", "--after", "1")
+        self.assertEqual(p.stdout.strip(), "added [3] Urgent")
+        text = self.read("ROADMAP.md")
+        self.assertEqual([text.index("### [%s]" % i) for i in (1, 3, 2)], sorted(text.index("### [%s]" % i) for i in (1, 2, 3)))
+        self.assertEqual(self.rm("lint").returncode, 0)
+
+    def test_after_a_split_item_lands_after_its_last_part_and_ids_ignore_parts(self):
+        self.fresh()
+        self.add("--title", "Big", "--done-when", "x")
+        self.add("--title", "Tail", "--done-when", "z")
+        self.rm("split", "1", "Part a", "does a", "Part b", "does b", check=True)
+        p = self.add("--title", "Extra", "--done-when", "y", "--after", "1")
+        self.assertEqual(p.stdout.strip(), "added [3] Extra", "[1.1] and [1.2] do not count as ids of their own")
+        text = self.read("ROADMAP.md")
+        self.assertLess(text.index("### [1.2]"), text.index("### [3]"))
+        self.assertLess(text.index("### [3]"), text.index("### [2]"))
+        self.assertEqual(self.rm("lint").returncode, 0)
+
+    def test_bad_input_changes_nothing(self):
+        self.fresh()
+        before = self.read("ROADMAP.md")
+        cases = [
+            (("--title", "x"), 2), (("--done-when", "x"), 2), (("--title", " ", "--done-when", "x"), 2),
+            (("--title", "a\nb", "--done-when", "x"), 2), (("--title", "a", "--done-when", "x", "--colour", "red"), 2),
+            (("--title", "a", "--title", "b", "--done-when", "x"), 2), (("--title", "a", "--done-when", "x", "--after", "9"), 2),
+        ]
+        for args, rc in cases:
+            self.assertEqual(self.add(*args).returncode, rc, args)
+        self.assertEqual(self.read("ROADMAP.md"), before)
+
+    def test_a_roadmap_that_does_not_lint_is_not_written_to(self):
+        self.repo_setup(roadmap=roadmap_text("### [1] A\n- Why: no predicate\n"))
+        before = self.read("ROADMAP.md")
+        p = self.add("--title", "B", "--done-when", "x")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("no 'Done when'", p.stdout)
+        self.assertEqual(self.read("ROADMAP.md"), before)
+
+    def test_it_works_on_a_roadmap_with_items_and_no_blank_line_before_inbox(self):
+        self.repo_setup(roadmap=ONE)
+        self.assertEqual(self.add("--title", "Next", "--done-when", "x").returncode, 0)
+        self.assertEqual(self.rm("lint").returncode, 0)
+        self.assertEqual(self.rm("next").stdout.split("\t")[:3], ["1", "todo", "First"])
+
+
 class Init(RepoCase):
     def test_init_writes_a_roadmap_that_lints_and_never_overwrites(self):
         self.repo_setup()

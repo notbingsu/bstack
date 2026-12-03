@@ -44,7 +44,7 @@ Then, in the project you want to work on:
 
 1. Run `/bstack:setup`. It checks that `git`, `origin` and your GitHub login and push access work, walks you through any fix, and lists integrations that are planned but not built yet. Keep the working tree clean.
 2. Run `/bstack:run-roadmap`. With no `ROADMAP.md`, bstack surveys the repo and creates one for you (see below), then stops so you can read it.
-3. Read the Constraints it wrote, fix anything wrong, and add your first item. Each item needs a checkable `Done when`.
+3. Read the Constraints it wrote, fix anything wrong, and add your first item. Describe it to `/bstack:add-item`, or write it by hand. Each item needs a checkable `Done when`.
 4. Run `/bstack:run-roadmap` again.
 
 Check the file any time with `python3 skills/run-roadmap/scripts/roadmap.py lint`.
@@ -167,13 +167,14 @@ It also runs the project's `Check:` commands and the item's own `Verify:` comman
 | | |
 | --- | --- |
 | `/bstack:setup` | checks and fixes the connections bstack needs, see below |
+| `/bstack:add-item` | turns a requirement you describe into roadmap items with a checkable `Done when`, sized so each is one reviewable change |
 | `/bstack:run-roadmap` | the orchestrator: preflight, read status, pick, build, verify, open the PR |
 | `/bstack:help` | when you are stuck, see below |
 | `bstack:taste` | your code and writing preferences, read by the builder only |
 | `bstack:verify` | the rules, methods and report shape, read by the verifier only |
 | `bstack:builder`, `bstack:verifier` | the two working subagents |
 | `bstack:initializer` | first-use agent: surveys the repo and creates `ROADMAP.md` |
-| `roadmap.py` | `init`, `lint`, `status`, `next`, `next-action`, `get`, `feedback`, `set`, `note`, `split`, `fingerprint`, `fresh`, `stamp` |
+| `roadmap.py` | `init`, `lint`, `status`, `next`, `next-action`, `get`, `feedback`, `add`, `set`, `note`, `split`, `fingerprint`, `fresh`, `stamp` |
 | `survey.py` | read-only facts about a repo, used by the initializer |
 | `setup.py` | the connection checker behind `/bstack:setup`; one JSON file per connector |
 | `start-item.sh`, `snapshot-build.sh`, `open-pr.sh` | clean-tree branch start, the build's file list, the PR |

@@ -16,7 +16,7 @@ When there is no `ROADMAP.md`, set the project up. bstack does not change per re
 1. Spawn `bstack:initializer` with the plugin path. If you know what the project is, include it as the goal.
 2. If it replies `NEEDS GOAL`, the repo is empty. Ask the human one question, what they are building in one line, then spawn it again with that line.
 3. Show the human its reply verbatim, in particular the Constraints it wrote and the `Please check` list. The `Never run` and `Never read` lines protect real accounts and secrets, so ask the human to read them.
-4. Stop. There are no items yet. Tell the human to add the first item, or to fix the Constraints, and then run this skill again. Do not start any work and do not commit the new file. Tell them to check the `Size ignore` line before the first item, because the size rule uses the list as it stands when an item starts.
+4. Stop. There are no items yet. Tell the human to add the first item (`/bstack:add-item` turns a description into one), or to fix the Constraints, and then run this skill again. Do not start any work and do not commit the new file. Tell them to check the `Size ignore` line before the first item, because the size rule uses the list as it stands when an item starts.
 
 ## State lives in git
 
