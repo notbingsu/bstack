@@ -6,7 +6,7 @@ Status is derived, not stored. See gitstatus.py for the rules. ROADMAP.md keeps 
 Base and PR are never stored: they come from the item's branch and its pull request.
 
 usage: roadmap.py [--file ROADMAP.md] <command>
-  lint                       check the whole file; exit 1 on any error
+  lint                       check the whole file, then check it against git and GitHub (see flight.py); exit 1 on any error
   status                     print one JSON line per item: id, status, phase, branch, pr, base_branch, base_sha, source, detail
   next                       print the first item that is not done: <id> TAB <status> TAB <title> TAB <phase>
   get  <id> <field>          print one field. status, base (`main @ <sha>`) and pr are derived; heading prints `[id] Title`
@@ -18,7 +18,8 @@ usage: roadmap.py [--file ROADMAP.md] <command>
   set  <id> <field> <value>  set a single-line field. Status can only be set to blocked or todo (todo unblocks)
   note <id> <text>           append a line to Notes
   add --title T --done-when D [--why W] [--verify CMD] [--notes N] [--after ID] [--dry-run]
-                             append a new item to Items (or right after item ID and its parts), with the next free id. Prints the id.
+                             append a new item to Items (or right after item ID and its parts), with the next id that neither
+                             the file nor git has ever used. Prints the id.
                              --dry-run prints the exact text that would be written and writes nothing
   split <id> <title> <done-when> <title> <done-when> ...
                              turn an unstarted item into a container with 2+ parts, [id.1], [id.2] ...
@@ -29,7 +30,9 @@ usage: roadmap.py [--file ROADMAP.md] <command>
 
 Fields: status why done-when verify notes (base and pr are read-only). Constraints may set `Tracker: git` (the default).
 Linear and Notion are not built, so `Tracker: linear` or `notion` falls back to git with a warning on stderr.
-Exit: 0 ok, 1 lint or rule failure, 2 usage, 3 status could not read GitHub for an item that needed it (git-only answers still print).
+add, set, note and split refuse to write a roadmap that has an error the file did not have before.
+Exit: 0 ok, 1 lint or rule failure, 2 usage, 3 status or lint could not read GitHub for an item that needed it (git-only answers
+still print; lint names the checks that could not run). With no origin, the PR checks are skipped.
 Test hook: ROADMAP_GH=<path> replaces the gh binary.
 """
 import json
@@ -40,6 +43,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import evidence as ev  # noqa: E402
+import flight as fl  # noqa: E402
 import gitstatus as gs  # noqa: E402
 import nextaction as na  # noqa: E402
 
@@ -263,17 +267,36 @@ def write_atomic(path, text):
         raise
 
 
-def save(path, old_text, new_lines):
-    new_text = "\n".join(new_lines)
-    new_errors, *_ = lint_text(new_text)
-    old_errors, *_ = lint_text(old_text)
-    strip = lambda e: re.sub(r"^\d+:", "", "%d:%s" % e)
-    fresh = [e for e in new_errors if strip(e) not in {strip(o) for o in old_errors}]
+def facts(path):
+    """Git and GitHub facts for the checks in flight.py, read once."""
+    return fl.Facts(path, lambda t: {it.id: it.title for it in parse(t)[4]})
+
+
+def flight_check(text, f):
+    """(errors, unread): the text checked against branches, PRs, landed commits and the roadmap's own history."""
+    _, lines, items, leaves = lint_text(text)
+    rows = [gs.derive_item(f.ctx, it.id, pin(it, lines)) for it in leaves]
+    return fl.check([(it.id, it.title, it.start + 1) for it in items], rows, f)
+
+
+def introduced(path, old_text, new_text, f=None):
+    """Errors the new text has that the old one did not, compared without line numbers: lint first, then flight_check."""
+    old = {m for _, m in lint_text(old_text)[0]}
+    fresh = [e for e in lint_text(new_text)[0] if e[1] not in old]
+    if fresh:
+        return fresh
+    f = f or facts(path)
+    old = {m for _, m in flight_check(old_text, f)[0]}
+    return [e for e in flight_check(new_text, f)[0] if e[1] not in old]
+
+
+def save(path, old_text, new_lines, f=None):
+    fresh = introduced(path, old_text, "\n".join(new_lines), f)
     if fresh:
         print("REFUSED: this edit would leave the roadmap invalid:")
         show(path, fresh)
         sys.exit(1)
-    write_atomic(path, new_text)
+    write_atomic(path, "\n".join(new_lines))
 
 
 # ---- add: a new item, written the one way the file stays valid ---------------------------------------------
@@ -307,7 +330,8 @@ def run_add(path, text, argv):
     if "Items" not in span:
         print("ERROR: no ## Items section", file=sys.stderr)
         return 1
-    top = [int(it.id.split(".")[0]) for it in items if ID_RE.match(it.id)]
+    f = facts(path)
+    top = [int(i.split(".")[0]) for i in [it.id for it in items] + sorted(f.reserved()) if ID_RE.match(i)]
     new_id = str(max(top or [0]) + 1)
     lo, hi = span["Items"]
     at = hi
@@ -327,7 +351,7 @@ def run_add(path, text, argv):
             block.append("- %s: %s" % (label, value))
     lines[at:at] = block
     if dry:
-        fresh = [e for e in lint_text("\n".join(lines))[0] if e not in errors]
+        fresh = introduced(path, text, "\n".join(lines), f)
         if fresh:
             print("REFUSED: this item would leave the roadmap invalid:")
             show(path, fresh)
@@ -336,7 +360,7 @@ def run_add(path, text, argv):
         print("would add [%s] %s, %s. Nothing was written:" % (new_id, vals["title"], where))
         print("\n".join(block[1:]))
         return 0
-    save(path, text, lines)
+    save(path, text, lines, f)
     print("added [%s] %s" % (new_id, vals["title"]))
     return 0
 
@@ -352,21 +376,26 @@ def tracker(text):
     return "git", "Tracker: %s is not available (no connector is built), so status is derived from git" % want
 
 
-def derive(text, only=None):
-    """(rows, warnings, titles). One row per leaf item, or just `only`. Never writes."""
+def pin(it, lines):
+    """The file's own Status when it is one git cannot know, else None."""
+    st = it.value(lines, "Status")
+    return st if st in PINS else None
+
+
+def derive(text, only=None, ctx=None):
+    """(rows, warnings, titles). One row per leaf item, or just `only`. Never writes. ctx reuses what an earlier read asked GitHub."""
     errors, lines, items, leaves = lint_text(text)
     warns = []
     _, w = tracker(text)
     if w:
         warns.append(w)
-    ctx = gs.Context()
+    ctx = ctx or gs.Context()
     rows, titles = [], {}
     for it in leaves:
         titles[it.id] = it.title
         if only is not None and it.id != only:
             continue
-        st = it.value(lines, "Status")
-        rows.append(gs.derive_item(ctx, it.id, st if st in PINS else None))
+        rows.append(gs.derive_item(ctx, it.id, pin(it, lines)))
     if only is None:
         warns += gs.order_warnings(rows)
     if ctx.gh_error:
@@ -475,9 +504,15 @@ def main(argv):
 
     if cmd == "lint":
         errors, lines, items, leaves = lint_text(text)
-        if errors:
-            show(path, errors)
-            return 1
+        unread = []
+        if not errors:
+            f = facts(path)
+            errors, unread = flight_check(text, f)
+        show(path, errors)
+        if unread:
+            print("UNREAD: GitHub is not readable (%s), so %s could not run" % (f.ctx.gh_error, " and ".join(unread)))
+        if errors or unread:
+            return 1 if errors else 3
         print("OK: %s, %d items" % (path, len(items)))
         return 0
 
@@ -504,7 +539,11 @@ def main(argv):
         ctx = {"scripts": scripts, "errors": ["%s:%d: %s" % (path, n, m) for n, m in errors]}
         row = None
         if not errors:
-            rows, warns, titles = derive(text)
+            f = facts(path)
+            errors = flight_check(text, f)[0]
+            ctx.update(errors=["%s:%d: %s" % (path, n, m) for n, m in errors], reorder=any(fl.REORDER in m for _, m in errors))
+        if not errors:
+            rows, warns, titles = derive(text, ctx=f.ctx)
             warn(warns)
             row = next((r for r in rows if r["status"] != "done"), None)
             if row:

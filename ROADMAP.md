@@ -19,6 +19,70 @@ bstack is a Claude Code plugin that holds my taste, writing style, verification 
 
 <!-- None yet. Move a line up from Parked when you choose. -->
 
+### [8] Make lint catch roadmap changes that break branches and PRs
+- Why: An item's id is how git and GitHub status are found, so a rename, delete or reorder can orphan a branch or PR without anyone noticing.
+- Done when: In scratch-repo tests, `roadmap.py lint` exits 1 and names the item or branch when: a branch `bstack/<id>` or `bstack/<id>-<slug>`, local or on origin, has no matching item; the title on an open PR, a merged PR or a `[<id>]` commit on main differs from that item's title; an id is reused, meaning its title differs from the title it had in an earlier committed version of ROADMAP.md; or a `todo` item sits above one that is `doing` or `review` and not `blocked`. `roadmap.py add` never hands out an id that appears in an earlier committed version of ROADMAP.md, in a `bstack/<id>*` branch or in a `[<id>]` commit on main, even when that item was deleted. A clean roadmap exits 0. If GitHub cannot be read for a check that needs it, lint exits 3 and names the check, and with no origin the PR checks are skipped. The id-reuse check reads only git. `next-action` then returns `fix-roadmap` with the same errors, and for an ordering error its message tells the human to run /bstack:add-item, because run-roadmap never reorders. `add`, `set`, `note` and `split` refuse to write a roadmap that introduces an error. The existing suite passes unmodified.
+- Verify: `python3 -m unittest tests.test_lint_flight`
+
+### [9] Let add and a new move command place items in the order safely
+- Why: Priority changes need a tool that reorders under rules, so nobody edits ROADMAP.md by hand.
+- Done when: `roadmap.py add` accepts `--before ID` and `--first` besides `--after`. A new `roadmap.py move <id> --before ID | --after ID | --first` moves an item with its parts. Ids are never renumbered. All of them support `--dry-run` and print the result without writing. Each exits 1 with the reason when: the item to move has a branch, a PR or a landed commit; the new position puts an unstarted item above one that is `doing` or `review` and not `blocked`; or the result fails lint. Tests cover each refusal and each success. Only /bstack:add-item reorders: skills/add-item/SKILL.md names `--before`, `--first` and `move` and says to ask the user to confirm every move first, and no script or text under skills/run-roadmap calls or documents them, which a test checks with grep.
+- Verify: `python3 -m unittest tests.test_roadmap_order`
+
+### [10] Let unattended runs react to PR reviews and merges
+- Why: Today one pass stops at wait-review, so a requested change or a merge waits for a human to start the next run.
+- Done when: `run-unattended.sh --watch [--interval SECONDS] [--max-hours N]` repeats passes until the roadmap is finished. Between passes it polls with `roadmap.py next-action` and makes no model call. When the PR has changes requested after the last push, it starts a rework pass whose log shows the review comments were passed to the builder. When the PR is merged, it starts a pass that begins the next item. It exits 0 when every item is done. It exits 1 on `blocked`, `block` or `fix-roadmap`, when the cap is spent, or when --max-hours passes. The cap covers all passes together, and each pass gets only the budget that is left. It never runs `gh pr merge`. Tests drive it with a stub `claude` on PATH and ROADMAP_GH, and cover rework, merge, cap spent and timeout.
+- Verify: `python3 -m unittest tests.test_unattended_watch`
+
+### [1] Build the Notion client and its connector checks
+- Why: Every later Notion item needs one tested way to talk to the API, and setup needs to say whether it works.
+- Done when: With NOTION_TOKEN unset, `python3 skills/setup/scripts/setup.py check --only notion` prints FAIL with a fix line naming NOTION_TOKEN and exits 1. Against a local fake Notion server (tests set NOTION_API_BASE), it prints ok when the token is accepted and FAIL with a fix line on a 401 or a missing database. The token value never appears in any output, exception or the saved setup.json. A 429 is retried with the server's Retry-After, then fails closed.
+- Verify: `python3 -m unittest tests.test_notion_client`
+- Notes: Standard library only, no new dependencies. Official REST API only, with the token read from the NOTION_TOKEN environment variable.
+
+### [2] Add setup notion init-database to create the roadmap database
+- Why: The user should not have to build the database schema by hand, and a wrong schema is the likeliest way to break the Notion tracker.
+- Done when: Against the fake server, `setup.py notion init-database --parent <page-id>` creates a database with the properties Id, Title, Why, Done when, Verify, Notes and Order, prints its id, and exits 0. Run again with `--database <id>` on a correct database it creates nothing and exits 0. On a database missing a property it exits 1 and names the property. The skill asks the user before the first create.
+- Verify: `python3 -m unittest tests.test_notion_setup`
+
+### [3] Put item storage behind one seam in roadmap.py
+- Why: Adding Notion without touching how every command reads and writes items is the least fragile route, and this change must alter nothing for git users.
+- Done when: roadmap.py reads and writes items through a single store interface with the ROADMAP.md file store as its only implementation. The existing suite passes unmodified, and `roadmap.py status`, `lint`, `next` and `add --dry-run` output is byte-identical to before on this repo's ROADMAP.md and on the test fixtures.
+- Verify: `python3 -m unittest discover -s tests`
+- Notes: No behavior change. No new dependencies.
+
+### [4] Read items from Notion when Tracker is notion
+- Why: Lets a project run from a Notion roadmap before any write path exists, so the read side is proven on its own.
+- Done when: With `Tracker: notion` and `Notion database: <id>` in Constraints, and the fake server holding three items, `roadmap.py lint`, `status`, `next` and `get <id> done-when` return the same results as the same three items in ROADMAP.md. Goal and Constraints are still read from ROADMAP.md. Status is still derived from git and GitHub, never from Notion. If NOTION_TOKEN is unset or the server is unreachable, every command exits 1 with a message and never falls back to ROADMAP.md.
+- Verify: `python3 -m unittest tests.test_notion_store_read`
+- Notes: Fail closed: a Notion tracker that cannot be read must stop the run, not quietly use a stale git copy.
+
+### [5] Write items to Notion when Tracker is notion
+- Why: This is what takes roadmap edits out of the PR.
+- Done when: With `Tracker: notion` against the fake server, `roadmap.py add`, `set`, `note` and `split` change the Notion items and keep ids and order correct, and `add --dry-run` prints the same text and writes nothing. `git status --porcelain` is identical before and after each command, so ROADMAP.md is not modified. A failed write exits 1 and leaves the earlier items unchanged.
+- Verify: `python3 -m unittest tests.test_notion_store_write`
+
+### [6] Add roadmap.py migrate to switch between git and Notion
+- Why: Users need to move to Notion, and back, without hand-copying and without losing an item.
+- Done when: `roadmap.py migrate --to notion --database <id>` and `migrate --to git` copy every item with its id, order and fields, then re-read the destination and compare it with the source. The Tracker line changes only when the comparison matches, and the source is never deleted or changed. Run twice, the second run changes nothing. `--dry-run` lists what would be copied and writes nothing. A round trip git, notion, git leaves ROADMAP.md byte-identical. If a copy fails halfway, Tracker keeps its old value.
+- Verify: `python3 -m unittest tests.test_migrate`
+- Notes: Copy then verify then switch. Nothing is deleted from the old location.
+
+### [7] Document the Notion tracker and offer it in setup
+- Why: The choice is only usable if setup offers it and the docs say what moves and what stays.
+- Done when: notion.json is `available` and README.md, skills/setup/SKILL.md and skills/run-roadmap/SKILL.md no longer say Notion is not built. The setup skill asks whether to track the roadmap in git or Notion, and offers init-database then migrate only on yes. A test runs the whole path against the fake server: setup check, init-database, migrate to notion, add, lint, migrate back to git. `claude plugin validate .` passes.
+- Verify: `python3 -m unittest discover -s tests`
+
+### [11] Add roadmap.py supersede to pause an in-flight item
+- Why: When a higher priority item must go first, the in-flight item needs an explicit paused state that keeps its branch and PR intact.
+- Done when: `roadmap.py supersede <id> --by <new-id>` on an item that is `doing` or `review` sets `Status: blocked` and adds a Notes line `superseded by [<new-id>], resume after it lands`. It prints the PR URL and the two choices, leave the PR open or close it with a comment pointing at the new item. It writes only ROADMAP.md: tests show git refs and the recorded `gh` calls are unchanged, so it never closes a PR or touches a branch. After it, `move <new-id> --before <id>` is accepted and lint passes. `set <id> status todo` resumes the item and `status` still shows its branch and PR. It refuses when <new-id> has already started. Only /bstack:add-item uses it: skills/add-item/SKILL.md says that when a new item outranks an in-flight one, it shows the pause and the move together and asks the user to confirm both before running either, and nothing under skills/run-roadmap calls or documents supersede, which a test checks with grep.
+- Verify: `python3 -m unittest tests.test_supersede`
+
+### [12] Bring a resumed item up to date after its superseder lands
+- Why: A paused item's branch is behind main once the urgent item merges, and its old verification no longer describes what would ship.
+- Done when: In a scratch repo where main has moved past a paused item's branch, resuming the item merges main into its branch with a merge commit, with no force push and no history rewrite. `roadmap.py status` then shows the new main commit as the base, and `next-action` returns `snapshot` or `build`, never `open-pr` on the old verification. On a merge conflict it aborts the merge, leaves the branch as it was, exits 1 and names the conflicting files.
+- Verify: `python3 -m unittest tests.test_resume_update`
+
 ## Inbox
 
 ## Parked

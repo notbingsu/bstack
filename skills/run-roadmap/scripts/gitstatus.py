@@ -24,7 +24,7 @@ import os
 import re
 import subprocess
 
-PR_FIELDS = "number,url,state,baseRefName,headRefName,reviewDecision,reviews,commits"
+PR_FIELDS = "number,url,title,state,baseRefName,headRefName,reviewDecision,reviews,commits"
 PR_URL_RE = re.compile(r"^https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)")
 NOTE_MAX = 300
 NOTES_PER_READ = 10
@@ -206,15 +206,22 @@ class Context:
         self.landing = landing_refs()
         self.use_gh = bool(self.repo)
         self.gh_error = ""
+        self.prs = {}
+
+    def prs_all(self, branch):
+        """Every PR for a branch, asked once per read. Raises GhError, and turns GitHub off for the rest of the read."""
+        if branch not in self.prs:
+            try:
+                out = gh_run(["pr", "list", "-R", self.repo, "--head", branch, "--state", "all", "--json", PR_FIELDS, "--limit", "20"])
+                self.prs[branch] = json.loads(out or "[]")
+            except (GhError, ValueError) as e:
+                self.use_gh, self.gh_error = False, str(e)
+                raise GhError(str(e))
+        return self.prs[branch]
 
     def prs_for(self, branch):
-        """The PR for a branch, or None when there is none. Raises GhError, and turns GitHub off for the rest of the read."""
-        try:
-            out = gh_run(["pr", "list", "-R", self.repo, "--head", branch, "--state", "all", "--json", PR_FIELDS, "--limit", "20"])
-            return pick_pr(json.loads(out or "[]"))
-        except (GhError, ValueError) as e:
-            self.use_gh, self.gh_error = False, str(e)
-            raise GhError(str(e))
+        """The PR for a branch, or None when there is none. Raises GhError like prs_all."""
+        return pick_pr(self.prs_all(branch))
 
 
 def derive_item(ctx, id_, pin=None):
