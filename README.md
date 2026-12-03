@@ -15,6 +15,8 @@ ROADMAP.md  ->  builder  ->  verifier  ->  PR for you  ->  you merge  ->  next i
 - **The builder** reads your taste (`bstack:taste`) and nothing about the checks. It makes the smallest change that meets the item's `Done when`, and writes a short build report: What changed and Tradeoffs.
 - **The verifier** is a fresh agent that reads only the rules (`bstack:verify`), never the taste. It runs the rules and the project's checks, saves the raw output locally, and writes a short Verification section.
 - **The PR body** is a one-minute briefing of at most 40 lines: Why (from the item), What changed, Tradeoffs, Verification. A script assembles it and rule R11 refuses a longer one. The raw evidence stays on your machine. You review the PR; CI covers whatever CI covers.
+- **The orchestrator asks, then does.** `roadmap.py next-action` prints the one thing to do now (start, build, snapshot, verify, seal, open the PR, wait, stop). The state machine is code with tests, not prose, so a new session or a crash resumes from the same answer.
+- **Verification is bound to the build.** Each build has a fingerprint: the base commit, the content of every file that ships, and the report. The snapshot, the seal and the PR each stamp it. `open-pr.sh` refuses unless the sealed verification matches the build as it is now, so evidence can never be older than the code, and a verifier that edits code cannot be sealed.
 - **Progress lives in git.** `ROADMAP.md` is only the spec. An item's status, base and PR are read back from its branch and pull request every time, so there is no stored status to go stale, and any checkout or worktree gives the same answer.
 
 ## Requirements
@@ -127,7 +129,7 @@ One file, read top to bottom. Items look like this:
 - **`Tracker:`** in Constraints defaults to `git`. `linear` and `notion` are not built, so they fall back to git with a warning.
 - **No GitHub?** With no `origin`, or `gh` missing or logged out, status comes from git alone and a `WARN` says so. A merged PR is still found by its commit title. An open or closed PR is not visible.
 - **Order matters.** Items run in file order, and an item cannot start until the one before it is merged.
-- **Size.** A build must stay under 500 non-test lines. A bigger item is split into parts `[3.1]`, `[3.2]` before it starts. Splitting is the default. If it would only add complexity, the run pauses at the failed size rule and asks you to split or waive, and for a waiver you give the reason. The waiver covers only that item, and the PR shows it with your reason. With nobody to ask, such as a `/loop` tick, the item is marked `blocked`, and nothing is waived.
+- **Size.** A build must stay under 500 non-test lines. A bigger item is split into parts `[3.1]`, `[3.2]` before it starts. The size is checked right after the build, before a verifier is spent. Splitting is the default and nobody is asked. If splitting would only add complexity, the item is marked `blocked` with a note saying why. bstack never waives the limit itself. To accept a big build, run `waive-size.sh <id> "<reason>"` yourself and set the item back to `todo`. The waiver covers only that item, and the PR shows it with your reason.
 - **Parked** at the bottom is never worked. You move lines up into Items when you choose.
 - **Only `roadmap.py` changes an item's fields.** It refuses an edit that would leave the file invalid, and writes by replacing the file whole, so a crash cannot leave half of one.
 
@@ -137,7 +139,8 @@ One file, read top to bottom. Items look like this:
 | --- | --- | --- |
 | `ROADMAP.md` | splits, `Notes`, `blocked`. Never status, `Base` or `PR` | only if you commit it. Edits you leave dirty ride into the next PR |
 | `.bstack/reports/<id>.md` | the build report | yes |
-| `.bstack/evidence/<id>/` | raw check outputs, `verification.md`, `files.txt`, `size-ignore.txt` | no, local only: git ignores it through `.git/info/exclude`, which is never committed |
+| `refs/bstack/evidence/<id>` | a sealed copy of the folder below, one commit per verification, so every worktree sees it and the verdict history is kept | no, local only: nothing pushes it. To share it: `git push origin refs/bstack/evidence/<id>` |
+| `.bstack/evidence/<id>/` | raw check outputs, `verification.md`, `files.txt`, `size-ignore.txt`, `size-gate.txt` and three fingerprint stamps | no, local only: git ignores it through `.git/info/exclude`, which is never committed |
 | `bstack/<id>-<slug>` | one git branch per item | pushed to `origin` |
 | `.git/bstack/setup.json` | the last setup result: status only, no secrets, no command output | no, local only |
 | `.git/bstack/trace-*.txt` | help traces, see below | no, never |
@@ -170,11 +173,12 @@ It also runs the project's `Check:` commands and the item's own `Verify:` comman
 | `bstack:verify` | the rules, methods and report shape, read by the verifier only |
 | `bstack:builder`, `bstack:verifier` | the two working subagents |
 | `bstack:initializer` | first-use agent: surveys the repo and creates `ROADMAP.md` |
-| `roadmap.py` | `init`, `lint`, `status`, `next`, `get`, `feedback`, `set`, `note`, `split` |
+| `roadmap.py` | `init`, `lint`, `status`, `next`, `next-action`, `get`, `feedback`, `set`, `note`, `split`, `fingerprint`, `fresh`, `stamp` |
 | `survey.py` | read-only facts about a repo, used by the initializer |
 | `setup.py` | the connection checker behind `/bstack:setup`; one JSON file per connector |
 | `start-item.sh`, `snapshot-build.sh`, `open-pr.sh` | clean-tree branch start, the build's file list, the PR |
-| `waive-size.sh` | records your waiver of the size rule for one item, with your reason |
+| `waive-size.sh` | for you, never the orchestrator: records your waiver of the size rule for one item, with your reason |
+| `seal-evidence.sh`, `restore-evidence.sh` | tie the verification to the build it checked, and share it between worktrees, see below |
 | `run-unattended.sh` | runs the roadmap headless under your cost cap and fixed guardrails, and logs the run |
 
 ## Make it yours

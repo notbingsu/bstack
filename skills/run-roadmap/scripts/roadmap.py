@@ -10,6 +10,10 @@ usage: roadmap.py [--file ROADMAP.md] <command>
   status                     print one JSON line per item: id, status, phase, branch, pr, base_branch, base_sha, source, detail
   next                       print the first item that is not done: <id> TAB <status> TAB <title> TAB <phase>
   get  <id> <field>          print one field. status, base (`main @ <sha>`) and pr are derived; heading prints `[id] Title`
+  next-action                print ONE JSON object: what the orchestrator does next (see nextaction.py), and whether to stop
+  fingerprint <id>           print the build's fingerprint (base + shipped files + report)
+  stamp <id> build|verified|opened   record the fingerprint after snapshot, seal or open-pr; refuses if the build moved
+  fresh <id>                 exit 0 only if the sealed verification is for exactly the build that is about to ship
   feedback <id>              print the review comments added to the PR since its last push, one per line
   set  <id> <field> <value>  set a single-line field. Status can only be set to blocked or todo (todo unblocks)
   note <id> <text>           append a line to Notes
@@ -32,7 +36,9 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import evidence as ev  # noqa: E402
 import gitstatus as gs  # noqa: E402
+import nextaction as na  # noqa: E402
 
 SECTIONS = ["Goal", "Constraints", "Items", "Inbox", "Parked"]
 FIELDS = ["Status", "Why", "Done when", "Verify", "Base", "PR", "Notes"]
@@ -424,6 +430,38 @@ def main(argv):
                 return 0
         print("none")
         return 0
+
+    if cmd == "next-action":
+        scripts = os.path.dirname(os.path.abspath(__file__))
+        ctx = {"scripts": scripts, "errors": ["%s:%d: %s" % (path, n, m) for n, m in errors]}
+        row = None
+        if not errors:
+            rows, warns, titles = derive(text)
+            warn(warns)
+            row = next((r for r in rows if r["status"] != "done"), None)
+            if row:
+                it = find(items, row["id"])
+                ctx.update(heading="[%s] %s" % (it.id, it.title), notes=it.value(lines, "Notes"))
+        action = na.plan(row, ev.facts(row["id"]) if row and row["status"] == "doing" else {}, ctx)
+        print(json.dumps(action))
+        return 1 if errors else 0
+
+    if cmd in ("fingerprint", "stamp", "fresh"):
+        id_ = find(items, args[0] if args else "").id
+        if cmd == "fingerprint":
+            fp = ev.fingerprint(id_)
+            print(fp or "")
+            return 0 if fp else 1
+        if cmd == "fresh":
+            ok, msg = ev.fresh(id_)
+            print(("OK: " if ok else "STALE: ") + msg)
+            return 0 if ok else 1
+        if len(args) != 2:
+            print("ERROR: stamp needs an id and one of build, verified, opened", file=sys.stderr)
+            return 2
+        ok, msg = ev.stamp(id_, args[1])
+        print(msg if ok else "REFUSED: " + msg)
+        return 0 if ok else 1
 
     if cmd == "get" and len(args) == 2:
         it = find(items, args[0])

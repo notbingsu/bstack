@@ -137,8 +137,8 @@ class RepoCase(unittest.TestCase):
         with open(self.path(name)) as f:
             return f.read()
 
-    def run_cmd(self, argv, check=True, env=None):
-        p = subprocess.run(argv, cwd=self.dir, capture_output=True, text=True, env=env or self.env)
+    def run_cmd(self, argv, check=True, env=None, cwd=None):
+        p = subprocess.run(argv, cwd=cwd or self.dir, capture_output=True, text=True, env=env or self.env)
         if check and p.returncode != 0:
             raise AssertionError("%s failed (%d):\n%s%s" % (argv, p.returncode, p.stdout, p.stderr))
         return p
@@ -154,17 +154,17 @@ class RepoCase(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", msg)
 
-    def rm(self, *args, check=False, roadmap_gh=None):
+    def rm(self, *args, check=False, roadmap_gh=None, cwd=None):
         env = dict(self.env)
         if roadmap_gh is not None:
             env["ROADMAP_GH"] = roadmap_gh
-        return self.run_cmd(["python3", ROADMAP_PY] + list(args), check=check, env=env)
+        return self.run_cmd(["python3", ROADMAP_PY] + list(args), check=check, env=env, cwd=cwd)
 
     def status(self, **kw):
         """{id: row} from `roadmap.py status`."""
         p = self.rm("status", check=True, **kw)
         return {r["id"]: r for r in (json.loads(l) for l in p.stdout.splitlines() if l.strip())}
 
-    def script(self, name, *args, check=False):
+    def script(self, name, *args, check=False, cwd=None):
         d = VERIFY if name.startswith("check-") else RUN
-        return self.run_cmd(["bash", os.path.join(d, name)] + list(args), check=check)
+        return self.run_cmd(["bash", os.path.join(d, name)] + list(args), check=check, cwd=cwd)

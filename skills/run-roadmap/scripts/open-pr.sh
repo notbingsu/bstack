@@ -17,6 +17,8 @@ case "$branch" in "bstack/$id"|"bstack/$id-"*) ;; *) echo "ERROR: not on this it
 for f in "$rpt" "$ver" "$evd/files.txt"; do [ -f "$f" ] || { echo "ERROR: missing $f"; exit 2; }; done
 rm_="python3 $here/roadmap.py"
 $rm_ lint || exit 1
+# The verification must be for exactly this build. Anything edited after it was sealed, or a different base, is refused.
+$rm_ fresh "$id" || exit 1
 bash "$verify/check-report.sh" "$id" || exit 1
 bash "$verify/check-verification.sh" "$id" || exit 1
 bash "$verify/check-pr-body.sh" "$id" || exit 1
@@ -45,6 +47,7 @@ fi
 printf '%s\n' "$stage" | while IFS= read -r f; do [ -z "$f" ] || git add -- "$f"; done
 git diff --cached --quiet || git commit -q -m "$title"
 git push -q -u origin "$branch"
+$rm_ stamp "$id" opened >/dev/null
 basebr="${BASE_BRANCH:-$($rm_ get "$id" base | sed 's/[[:space:]]*@.*$//')}"
 args=(); [ -z "$basebr" ] || args+=(--base "$basebr")
 # Match OPEN PRs only. A closed one on a reused branch name must stay as it is, and `gh pr view <branch>` finds it.

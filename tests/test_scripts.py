@@ -100,15 +100,17 @@ class SnapshotBuild(RepoCase):
 
 
 class OpenPr(RepoCase):
-    def ready(self, verification=VERIFICATION):
-        """An item that is built and verified, on its branch, with the evidence the scripts expect."""
+    def ready(self, verification=VERIFICATION, seal=True):
+        """An item that is built, snapshotted, verified and sealed, on its branch, in the order the orchestrator does it."""
         self.repo_setup(roadmap=ROADMAP)
         self.script("start-item.sh", "1", check=True)
         self.write("src/app.py", "print(1)\n")
         self.write(".bstack/reports/1.md", REPORT)
+        self.script("snapshot-build.sh", "1", check=True)
         self.write(".bstack/evidence/1/rules.txt", "R6 pass\n")
         self.write(".bstack/evidence/1/verification.md", verification)
-        self.script("snapshot-build.sh", "1", check=True)
+        if seal:
+            self.script("seal-evidence.sh", "1", check=True)
 
     def creates(self):
         return [c for c in self.gh_calls() if c[:2] == ["pr", "create"]]
@@ -163,14 +165,14 @@ class OpenPr(RepoCase):
         p = self.script("open-pr.sh", "1")
         self.assertEqual(p.returncode, 1)
         self.assertIn("verifier verdict is FAIL", p.stdout)
-        self.write(".bstack/evidence/1/verification.md", VERIFICATION)
         self.write(".env", "TOKEN=1\n")
         self.script("snapshot-build.sh", "1", check=True)
+        self.write(".bstack/evidence/1/rules.txt", "R6 pass\n")
+        self.write(".bstack/evidence/1/verification.md", VERIFICATION)
+        self.script("seal-evidence.sh", "1", check=True)
         p = self.script("open-pr.sh", "1")
         self.assertEqual(p.returncode, 1)
         self.assertIn("possible secrets", p.stdout)
-        os.remove(self.path(".env"))
-        self.script("snapshot-build.sh", "1", check=True)
         self.git("switch", "-q", "main")
         p = self.script("open-pr.sh", "1")
         self.assertEqual(p.returncode, 1)

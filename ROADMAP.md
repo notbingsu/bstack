@@ -43,7 +43,7 @@ Not on the roadmap. Agents do not work these. Move a line up into Items yourself
 - [ ] `Review: auto` switch: let the rules decide instead of the human, once they carry the decision.
 - [ ] Enforce verifier independence: separate worktree or a hook, since its Bash can still edit files today.
 - [ ] Pin models per role for builder and verifier.
-- [ ] Move build reports and verification evidence into an external tracker such as Notion or Linear, and link them from the PR. Evidence is local-only today, so a reviewer on another machine cannot open the paths in the PR table.
+- [ ] Move build reports and verification evidence into an external tracker such as Notion or Linear, and link them from the PR. Evidence is sealed in a local git ref today, so a reviewer on another machine cannot open the paths in the PR table until someone pushes `refs/bstack/evidence/<id>`.
 - [ ] Build the Linear connector: a `linear.json` with real checks (reachable, can read and create issues in the chosen team), then a step that files the report and evidence as an issue and links it from the PR.
 - [ ] Build the Notion connector the same way, once the Linear shape is proven.
 - [ ] Let `/bstack:setup` record non-secret per-project choices (team, database id) in `.git/bstack/setup.json`, once a connector needs one.
@@ -51,8 +51,6 @@ Not on the roadmap. Agents do not work these. Move a line up into Items yourself
 - [ ] Stacked PRs, so the next item can start before the previous PR is merged.
 
 **Plugin**
-- [ ] Bind `verification.md` to the HEAD SHA it ran against, so `open-pr.sh` refuses evidence that predates the last commit.
 - [ ] Tests for `survey.py`, `setup.py`, `trace.sh` and `run-unattended.sh` in the same scratch-repo style as `tests/`.
-- [ ] Persist the verifier round count, so a new session does not restart the 3-round limit.
 - [ ] Run the whole loop once on a real project and real GitHub.
 - [ ] Add `reflect` and `correct` skills that turn repeated failures into rules.

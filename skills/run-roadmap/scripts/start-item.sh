@@ -20,6 +20,7 @@ record_size_ignore() {
   local evd out src from; evd=".bstack/evidence/$id"; out="$evd/size-ignore.txt"; from=$1
   if [ "$refresh" = --refresh-size-ignore ]; then from=work; elif [ -f "$out" ]; then return 0; fi
   mkdir -p "$evd"; src=$(mktemp)
+  rm -f "$evd/size-gate.txt"  # the rule changed, so the recorded size result is out of date
   if [ "$from" = head ] && git cat-file -e HEAD:ROADMAP.md 2>/dev/null; then git show HEAD:ROADMAP.md > "$src"
   elif [ -f ROADMAP.md ]; then cp ROADMAP.md "$src"; else : > "$src"; fi
   python3 "$here/roadmap.py" --file "$src" size-ignore > "$out.tmp" && mv "$out.tmp" "$out"
@@ -28,7 +29,7 @@ record_size_ignore() {
 
 cur=$(git symbolic-ref --short -q HEAD) || { echo "ERROR: detached HEAD; check out the base branch"; exit 2; }
 case "$cur" in
-  "bstack/$id"|"bstack/$id-"*) record_size_ignore head; echo "branch: $cur (already on it; rework round, keep the base recorded in ROADMAP.md)"; exit 0;;
+  "bstack/$id"|"bstack/$id-"*) bash "$here/restore-evidence.sh" "$id"; record_size_ignore head; echo "branch: $cur (already on it; rework round, keep the base recorded in ROADMAP.md)"; exit 0;;
   bstack/*) echo "ERROR: on $cur. Switch to the base branch first, after its PR is merged."; exit 1;;
 esac
 branch=$(bash "$here/branch-name.sh" "$id") || exit 1
@@ -40,6 +41,7 @@ fi
 existing=$(git for-each-ref --format='%(refname:short)' "refs/heads/bstack/$id" "refs/heads/bstack/$id-*" | head -1)
 if [ -n "$existing" ]; then
   git switch -q "$existing"
+  bash "$here/restore-evidence.sh" "$id"
   record_size_ignore head
   echo "branch: $existing (resumed; re-read ROADMAP.md, this branch has the item's latest state; keep its recorded Base)"; exit 0
 fi

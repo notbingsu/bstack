@@ -44,6 +44,7 @@ run() { printf '$ %s\n' "$*"; "$@" 2>&1 | head -${LINES_MAX:-60}; }
   fi
   section "roadmap lint"; run $rm_ lint
   section "roadmap next"; run $rm_ next
+  section "next action"; run $rm_ next-action
   section "items not done"
   [ -f ROADMAP.md ] && awk '
     function flush() { if (b != "" && b !~ /- Status: done/) printf "%s", b; b = "" }
