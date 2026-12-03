@@ -6,7 +6,8 @@ shell does not inherit it. Nothing in a value is expanded or run: `$HOME` and `$
 
 usage: envfile.py check   exit 0 when there is no .env, or it is untracked, git-ignored and not readable by group or others
                           exit 1 and one line per problem on stderr otherwise
-       envfile.py init    create .env from ../env.example (mode 600, never overwrites) and add `.env` to the project's .gitignore
+       envfile.py init    create .env from ../env.example with mode 600 and add `.env` to the project's .gitignore. It never changes the
+                          contents of an existing .env, and only tightens its mode to 600 when others can read it. Run twice, it changes nothing
 """
 import os
 import re
@@ -88,7 +89,12 @@ def init(r=None):
     r = r or root()
     env, ignore = os.path.join(r, ".env"), os.path.join(r, ".gitignore")
     if os.path.exists(env):
-        print(".env already exists, left as it is")
+        mode = os.stat(env).st_mode & 0o777
+        if mode & 0o077:
+            os.chmod(env, 0o600)
+            print(".env was mode %o and is now 600. Its contents are untouched" % mode)
+        else:
+            print(".env already exists, left as it is")
     else:
         with open(EXAMPLE) as f:
             text = f.read()

@@ -110,7 +110,7 @@ class Check(Case):
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
         self.assertIn("FAIL env", p.stdout)
         self.assertIn("chmod 600", p.stdout + p.stderr)
-        self.assertIn("run `chmod 600 .env`", p.stdout.split("fix:")[1], "the fix line itself, not just the reason, says how to fix a loose mode")
+        self.assertIn("envfile.py init", p.stdout.split("fix:")[1], "the fix line itself says to run init, which sets the mode")
         self.assertIn("envfile.py init", p.stdout, "the fix line names the real folder, not {scripts}")
         self.assertNotIn("{scripts}", p.stdout)
         self.assertEqual(self.setup("check", "--only", "env").returncode, 1)
@@ -137,6 +137,19 @@ class Init(Case):
         self.assertEqual(p.returncode, 0)
         self.assertIn("already exists", p.stdout)
         self.assertEqual((self.read(".env"), self.read(".gitignore")), before)
+
+    def test_it_tightens_a_loose_env_without_touching_its_contents_so_nobody_runs_chmod(self):
+        self.dotenv(mode=0o644, ignore=False)
+        before = self.read(".env")
+        self.assertEqual(self.setup("check", "--only", "env").returncode, 1)
+        p = self.setup("env", "init")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("was mode 644 and is now 600", p.stdout)
+        self.assertEqual(stat.S_IMODE(os.stat(self.path(".env")).st_mode), 0o600)
+        self.assertEqual(self.read(".env"), before)
+        self.assertEqual(self.setup("check", "--only", "env").returncode, 0)
+        self.assertIn("left as it is", self.setup("env", "init").stdout)
+        self.assertNotIn(TOKEN, p.stdout + p.stderr)
 
     def test_it_appends_to_an_existing_gitignore_that_has_no_final_newline(self):
         self.write(".gitignore", "node_modules")
@@ -191,6 +204,15 @@ class NotionReadsDotenv(Case):
         git_dir = self.git("rev-parse", "--git-dir").stdout.strip()
         with open(os.path.join(self.dir, git_dir, "bstack", "setup.json")) as f:
             self.assertNotIn(TOKEN, f.read())
+
+
+class SetupSkill(unittest.TestCase):
+    def test_the_setup_skill_asks_first_then_runs_env_init(self):
+        with open(os.path.join(ROOT, "skills", "setup", "SKILL.md")) as f:
+            skill = f.read()
+        self.assertIn("python3 scripts/setup.py env init", skill)
+        self.assertRegex(skill, r"ask first with `AskUserQuestion`: \*\*Create or lock down .env\*\*")
+        self.assertIn("Nobody has to run `chmod` by hand", skill)
 
 
 class Permissions(Case):
