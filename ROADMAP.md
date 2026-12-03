@@ -31,9 +31,9 @@ bstack is a Claude Code plugin that holds my taste, writing style, verification 
 
 ### [1] Build the Notion client and its connector checks
 - Why: Every later Notion item needs one tested way to talk to the API, and setup needs to say whether it works.
-- Done when: With NOTION_TOKEN unset, `python3 skills/setup/scripts/setup.py check --only notion` prints FAIL with a fix line naming NOTION_TOKEN and exits 1. Against a local fake Notion server (tests set NOTION_API_BASE), it prints ok when the token is accepted and FAIL with a fix line on a 401 or a missing database. The token value never appears in any output, exception or the saved setup.json. A 429 is retried with the server's Retry-After, then fails closed.
-- Verify: `python3 -m unittest tests.test_notion_client`
-- Notes: Standard library only, no new dependencies. Official REST API only, with the token read from the NOTION_TOKEN environment variable.
+- Done when: With NOTION_TOKEN set neither in the environment nor in .env at the project root, `python3 skills/setup/scripts/setup.py check --only notion` prints FAIL with a fix line naming NOTION_TOKEN and .env, and exits 1. Against a local fake Notion server (tests set NOTION_API_BASE), it prints ok when the token is accepted, whether it is in the environment or only in .env (a real variable wins), and FAIL with a fix line on a 401 or a missing database. A new required connector `env` passes when there is no .env and prints FAIL with a fix line when .env is tracked by git, is not git-ignored, or is readable by group or others. `setup.py env init` creates .env from skills/setup/env.example with mode 600, adds it to .gitignore, and changes nothing when run again. The token value never appears in any output, exception or the saved setup.json. A 429 is retried with the server's Retry-After, then fails closed. permissions.json denies Read(./.env).
+- Verify: `python3 -m unittest tests.test_notion_client tests.test_envfile`
+- Notes: Standard library only, no new dependencies. Official REST API only, pinned to Notion-Version 2025-09-03, with the token read from NOTION_TOKEN: the environment first, then .env in the project root.
 
 ### [10] Let unattended runs react to PR reviews and merges
 - Why: Today one pass stops at wait-review, so a requested change or a merge waits for a human to start the next run.

@@ -3,11 +3,12 @@
 
 Connectors are one JSON file each in ../connectors/. A connector is `available` (it has checks) or `planned`
 (declared, not built; reported, never faked). It never reads or prints a secret: a connector that needs one lists
-the environment variable NAME under "secrets", and only whether that variable is set is checked.
+the environment variable NAME under "secrets", and only whether that variable is set is checked (secrets are checked first).
+A check's argv may use {origin_repo} and {scripts} (this script's folder).
 
 usage: setup.py check [--required] [--only ID] [--quiet] [--json] [--save]
   --required  only connectors marked required
-  --only ID   only that connector
+  --only ID   only that connector. Its failure exits 1 even when it is optional
   --quiet     print only failures, and nothing when all is well
   --json      print one JSON object instead of the table
   --save      write the result to <git-dir>/bstack/setup.json (no secrets, no command output)
@@ -18,6 +19,11 @@ usage: setup.py config get|set|unset <key> [value]
   run_budget_usd   the dollar cap for one unattended run (run-unattended.sh passes it to `claude -p --max-budget-usd`).
                    It does not limit an interactive session. Unset means no cap was chosen.
   get prints the value, or nothing. exit 0 on success, 2 on a bad key or value.
+
+usage: setup.py env init
+  Secrets live in .env at the project root, read by bstack's scripts and never exported. init creates it from ../env.example with
+  mode 600, never overwrites one, and adds `.env` to the project's .gitignore. The `env` connector checks it is untracked, ignored and private.
+  A real environment variable wins over the file.
 
 usage: setup.py permissions check|apply [--scope local|project]
   The Claude Code permission rules bstack's subagents need, listed in ../permissions.json. check prints the rules missing from
@@ -34,14 +40,17 @@ import subprocess
 import sys
 import time
 
+import envfile
+
 GROUPS = [("tools", "Tools"), ("project", "Project"), ("services", "Services"), ("integrations", "Integrations")]
 TIMEOUT = 20
+HERE = os.path.dirname(os.path.abspath(__file__))  # a check's argv may name this folder as {scripts}
 KEYS = {"id", "name", "group", "status", "required", "purpose", "checks", "secrets"}
 
 
 def redact(s):
     s = s.replace(os.path.expanduser("~"), "~")
-    return re.sub(r"(gh[pousr]_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9_-]{8,}|xox[a-z]-\S+|[Bb]earer\s+\S+)", "<redacted>", s)
+    return re.sub(r"(gh[pousr]_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9_-]{8,}|ntn_[A-Za-z0-9]{8,}|secret_[A-Za-z0-9]{8,}|xox[a-z]-\S+|[Bb]earer\s+\S+)", "<redacted>", s)
 
 
 def first_line(s):
@@ -90,6 +99,7 @@ def run_check(k):
         if not repo:
             return False, "origin remote is not set or not a recognizable URL"
         argv = [a.replace("{origin_repo}", repo) for a in argv]
+    argv = [a.replace("{scripts}", HERE) for a in argv]
     try:
         p = subprocess.run(argv, capture_output=True, text=True, timeout=TIMEOUT)
     except FileNotFoundError:
@@ -108,16 +118,17 @@ def check(c):
     if c["status"] == "planned":
         return {"status": "planned", "checks": []}
     results = []
-    steps = list(c.get("checks", []))
-    for var in c.get("secrets", []):
-        steps.append({"name": "%s is set" % var, "env": var,
-                      "fix": "Export %s in your shell profile and restart. Never paste it into the chat or a file." % var})
+    # The secrets come first: a check that calls the service cannot say anything useful without its token.
+    steps = [{"name": "%s is set" % var, "env": var,
+              "fix": "Put %s=<value> in .env at the project root (`python3 %s/envfile.py init` creates it), or export it in your shell profile. "
+                     "Never paste it into the chat." % (var, HERE)}
+             for var in c.get("secrets", [])] + list(c.get("checks", []))
     for k in steps:
         if "env" in k:
-            ok, why = bool(os.environ.get(k["env"])), "not set"
+            ok, why = bool(envfile.get(k["env"])), "not set"
         else:
             ok, why = run_check(k)
-        results.append({"name": k["name"], "ok": ok, "why": "" if ok else why, "fix": "" if ok else k["fix"]})
+        results.append({"name": k["name"], "ok": ok, "why": "" if ok else why, "fix": "" if ok else k["fix"].replace("{scripts}", HERE)})
         if not ok:
             break
     return {"status": "ok" if all(r["ok"] for r in results) else "fail", "checks": results}
@@ -216,6 +227,8 @@ def main(argv):
         return run_config(argv[1:])
     if argv[:1] == ["permissions"]:
         return run_permissions(argv[1:])
+    if argv == ["env", "init"]:
+        return envfile.init()
     if not argv or argv[0] != "check":
         print(__doc__); return 2
     flags = {"required": False, "quiet": False, "json": False, "save": False}
@@ -240,6 +253,8 @@ def main(argv):
     chosen = [c for c in connectors if (not only or c["id"] == only) and (not flags["required"] or c["required"])]
     results = {c["id"]: dict(check(c), name=c["name"], group=c["group"], required=c["required"], purpose=c["purpose"]) for c in chosen}
     ready = all(r["status"] == "ok" for r in results.values() if r["required"])
+    if only and any(r["status"] == "fail" for r in results.values()):
+        ready = False  # asked for by name, so its failure counts even when it is optional
 
     if flags["json"]:
         print(json.dumps({"ready": ready, "connectors": results}, indent=2))

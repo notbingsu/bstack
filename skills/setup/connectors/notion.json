@@ -2,7 +2,12 @@
   "id": "notion",
   "name": "Notion",
   "group": "integrations",
-  "status": "planned",
+  "status": "available",
   "required": false,
-  "purpose": "Keep build reports and verification evidence out of the PR, and link them from it."
+  "purpose": "Keep the roadmap items in a Notion database instead of ROADMAP.md.",
+  "secrets": ["NOTION_TOKEN"],
+  "checks": [
+    {"name": "Notion accepts the token", "run": ["python3", "{scripts}/notion.py", "check", "token"], "fix": "Create an internal integration in Notion and export its secret as NOTION_TOKEN in your shell profile, then restart. A 401 means the token is wrong or revoked. Never paste it into the chat."},
+    {"name": "the roadmap database is readable", "run": ["python3", "{scripts}/notion.py", "check", "database"], "fix": "Check the id on the `- Notion database:` line in ROADMAP.md's Constraints, and share that database with your integration (the ... menu, Connections)."}
+  ]
 }
