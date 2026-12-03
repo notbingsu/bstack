@@ -18,6 +18,13 @@ usage: setup.py config get|set|unset <key> [value]
   run_budget_usd   the dollar cap for one unattended run (run-unattended.sh passes it to `claude -p --max-budget-usd`).
                    It does not limit an interactive session. Unset means no cap was chosen.
   get prints the value, or nothing. exit 0 on success, 2 on a bad key or value.
+
+usage: setup.py permissions check|apply [--scope local|project]
+  The Claude Code permission rules bstack's subagents need, listed in ../permissions.json. check prints the rules missing from
+  <project>/.claude/settings.local.json (the default scope, just you) or settings.json (project, shared), and exits 1 if any are.
+  apply adds them. It only adds: your other rules and settings are kept, a second run changes nothing, and a settings file that
+  is not valid JSON is left alone. Rules are never added by anything but an explicit apply, which the setup skill runs only after the human says yes.
+  exit: 0 nothing missing or applied, 1 check found missing rules, 2 bad usage or an unreadable settings file.
 """
 import glob
 import json
@@ -158,9 +165,57 @@ def run_config(args):
     return 0
 
 
+SCOPES = {"local": "settings.local.json", "project": "settings.json"}
+
+
+def permission_rules():
+    """The rules bstack's subagents need, from ../permissions.json. {plugin_root} becomes this plugin's absolute path."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.normpath(os.path.join(here, "..", "..", ".."))
+    want = json.load(open(os.environ.get("BSTACK_PERMISSIONS_FILE") or os.path.join(here, "..", "permissions.json")))
+    return {k: [r.replace("{plugin_root}", root) for r in want.get(k, [])] for k in ("allow", "deny")}
+
+
+def run_permissions(args):
+    """Add the rules in permissions.json to a Claude Code settings file. Additive only: it never removes or rewrites yours."""
+    scope = "local"
+    if len(args) == 3 and args[1] == "--scope":
+        scope = args[2]
+    if len(args) not in (1, 3) or args[0] not in ("check", "apply") or scope not in SCOPES:
+        print("usage: setup.py permissions check|apply [--scope local|project]", file=sys.stderr); return 2
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if top.returncode != 0:
+        print("ERROR: not a git repo", file=sys.stderr); return 2
+    path = os.path.join(top.stdout.strip(), ".claude", SCOPES[scope])
+    try:
+        rules = permission_rules()
+        cur = json.load(open(path)) if os.path.exists(path) else {}
+        perms = cur.setdefault("permissions", {}) if isinstance(cur, dict) else None
+        if not isinstance(perms, dict) or any(not isinstance(perms.setdefault(k, []), list) for k in rules):
+            raise ValueError("expected an object with permissions.allow and permissions.deny as lists")
+    except (ValueError, OSError) as e:
+        print("ERROR: %s was not changed: %s" % (path, e), file=sys.stderr); return 2
+    missing = {k: [r for r in rules[k] if r not in perms[k]] for k in rules}
+    if not any(missing.values()):
+        print("ok: %s already has every bstack rule" % path); return 0
+    for k in ("allow", "deny"):
+        for r in missing[k]:
+            print("%s %s: %s" % ("would add" if args[0] == "check" else "added", k, r))
+    if args[0] == "check":
+        print("missing from %s. Run `permissions apply --scope %s` to add them." % (path, scope)); return 1
+    for k in rules:
+        perms[k] += missing[k]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(cur, f, indent=2); f.write("\n")
+    return 0
+
+
 def main(argv):
     if argv[:1] == ["config"]:
         return run_config(argv[1:])
+    if argv[:1] == ["permissions"]:
+        return run_permissions(argv[1:])
     if not argv or argv[0] != "check":
         print(__doc__); return 2
     flags = {"required": False, "quiet": False, "json": False, "save": False}

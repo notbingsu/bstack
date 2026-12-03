@@ -1,0 +1,27 @@
+{
+  "allow": [
+    "Read",
+    "Grep",
+    "Glob",
+    "Edit",
+    "Write",
+    "Bash(git status:*)",
+    "Bash(git diff:*)",
+    "Bash(git log:*)",
+    "Bash(git show:*)",
+    "Bash(git rev-parse:*)",
+    "Bash(git fetch:*)",
+    "Bash(git add:*)",
+    "Bash(git commit:*)",
+    "Bash(python3 {plugin_root}/skills/*)",
+    "Bash(bash {plugin_root}/skills/*)",
+    "Bash(mkdir:*)",
+    "Bash(ls:*)",
+    "Bash(wc:*)"
+  ],
+  "deny": [
+    "Bash(git push --force:*)",
+    "Bash(git push -f:*)",
+    "Bash(gh pr merge:*)"
+  ]
+}

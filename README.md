@@ -65,6 +65,10 @@ Setup never reports a planned connector as working. It lists them, says what the
 
 It never asks for a token in the chat and never reads `.env`. A connector that needs a secret names the environment variable, and the check only tests that it is set. The saved result in `.git/bstack/setup.json` has statuses only. `/bstack:run-roadmap` runs the required checks before it builds, so a missing login stops the run before a builder is spent.
 
+## Permissions for subagents
+
+A plugin cannot grant permissions, so the builder, verifier and initializer ask before each edit or script unless your settings allow it. `/bstack:setup` offers to add the rules in `skills/setup/permissions.json` to `.claude/settings.local.json` (just you) or `.claude/settings.json` (shared). It asks first, only adds rules, and a second run changes nothing. It allows file edits, read-only git, `git add`, `git commit` and bstack's own scripts, and denies force push and `gh pr merge`. `git push` and `gh pr create` still ask. Check without writing: `python3 skills/setup/scripts/setup.py permissions check`.
+
 ## Unattended runs and cost
 
 `/bstack:setup` asks for a **dollar cap** for unattended runs, and you choose the figure. bstack has no default. It is stored locally in `.git/bstack/config.json`. Change it with `python3 skills/setup/scripts/setup.py config set run_budget_usd <dollars>`.
