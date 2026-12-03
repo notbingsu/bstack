@@ -29,16 +29,16 @@ bstack is a Claude Code plugin that holds my taste, writing style, verification 
 - Done when: `roadmap.py move <id> --before ID | --after ID | --first` moves an item with its parts. `roadmap.py add` keeps `--after` only and gains no position flags. Ids are never renumbered. `move --dry-run` prints the resulting order and writes nothing. It exits 1 with the reason when: the item to move is a part, or has a branch, a PR or a landed commit; the target is the item itself, one of its parts, or a part of another item; the new position puts an unstarted item above one that is `doing` or `review` and not `blocked`; or the result fails lint. Moving an item to where it already is changes nothing and exits 0. Tests cover each refusal and each success. Only /bstack:add-item reorders: skills/add-item/SKILL.md names `move` and says to ask the user to confirm every move first, and no file under skills/run-roadmap other than scripts/roadmap.py contains `roadmap.py move`, `--before` or `--first`, which a test checks with grep.
 - Verify: `python3 -m unittest tests.test_roadmap_order`
 
-### [10] Let unattended runs react to PR reviews and merges
-- Why: Today one pass stops at wait-review, so a requested change or a merge waits for a human to start the next run.
-- Done when: `run-unattended.sh --watch [--interval SECONDS] [--max-hours N]` repeats passes until the roadmap is finished. Between passes it polls with `roadmap.py next-action` and makes no model call. When the PR has changes requested after the last push, it starts a rework pass whose log shows the review comments were passed to the builder. When the PR is merged, it starts a pass that begins the next item. It exits 0 when every item is done. It exits 1 on `blocked`, `block` or `fix-roadmap`, when the cap is spent, or when --max-hours passes. The cap covers all passes together, and each pass gets only the budget that is left. It never runs `gh pr merge`. Tests drive it with a stub `claude` on PATH and ROADMAP_GH, and cover rework, merge, cap spent and timeout.
-- Verify: `python3 -m unittest tests.test_unattended_watch`
-
 ### [1] Build the Notion client and its connector checks
 - Why: Every later Notion item needs one tested way to talk to the API, and setup needs to say whether it works.
 - Done when: With NOTION_TOKEN unset, `python3 skills/setup/scripts/setup.py check --only notion` prints FAIL with a fix line naming NOTION_TOKEN and exits 1. Against a local fake Notion server (tests set NOTION_API_BASE), it prints ok when the token is accepted and FAIL with a fix line on a 401 or a missing database. The token value never appears in any output, exception or the saved setup.json. A 429 is retried with the server's Retry-After, then fails closed.
 - Verify: `python3 -m unittest tests.test_notion_client`
 - Notes: Standard library only, no new dependencies. Official REST API only, with the token read from the NOTION_TOKEN environment variable.
+
+### [10] Let unattended runs react to PR reviews and merges
+- Why: Today one pass stops at wait-review, so a requested change or a merge waits for a human to start the next run.
+- Done when: `run-unattended.sh --watch [--interval SECONDS] [--max-hours N]` repeats passes until the roadmap is finished. Between passes it polls with `roadmap.py next-action` and makes no model call. When the PR has changes requested after the last push, it starts a rework pass whose log shows the review comments were passed to the builder. When the PR is merged, it starts a pass that begins the next item. It exits 0 when every item is done. It exits 1 on `blocked`, `block` or `fix-roadmap`, when the cap is spent, or when --max-hours passes. The cap covers all passes together, and each pass gets only the budget that is left. It never runs `gh pr merge`. Tests drive it with a stub `claude` on PATH and ROADMAP_GH, and cover rework, merge, cap spent and timeout.
+- Verify: `python3 -m unittest tests.test_unattended_watch`
 
 ### [2] Add setup notion init-database to create the roadmap database
 - Why: The user should not have to build the database schema by hand, and a wrong schema is the likeliest way to break the Notion tracker.
