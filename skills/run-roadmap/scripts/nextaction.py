@@ -5,7 +5,7 @@ plan(row, facts, ctx) -> one action. `row` is the item's derived status (gitstat
 The orchestrator runs the action, then asks again. It never has to work out where it is from prose.
 
 action          meaning                                                              who acts
-fix-roadmap     lint failed                                                          human (stop)
+fix-roadmap     lint failed, or an item is out of order (a human reorders with /bstack:add-item)  human (stop)
 finished        every item is done                                                   (stop)
 blocked         Status: blocked in the file                                          human (stop)
 wait-review     a PR is open                                                         human (stop)
@@ -30,14 +30,17 @@ def act(action, id_, why, run=None, **extra):
 
 
 def plan(row, f, ctx):
-    """ctx: scripts (absolute path of run-roadmap/scripts), heading, notes, errors."""
+    """ctx: scripts (absolute path of run-roadmap/scripts), heading, notes, errors, reorder (an error is about the order)."""
     id_ = row["id"] if row else ""
     S = ctx["scripts"]
     sh = lambda name, *a: "bash %s/%s %s" % (S, name, " ".join(a)) if a else "bash %s/%s" % (S, name)
     rm = lambda *a: "python3 %s/roadmap.py %s" % (S, " ".join(a))
 
     if ctx.get("errors"):
-        return act("fix-roadmap", "", "ROADMAP.md does not lint", errors=ctx["errors"])
+        why = "ROADMAP.md does not lint"
+        if ctx.get("reorder"):
+            why += ". An item is out of order: ask the human to run /bstack:add-item to fix the order, because run-roadmap never reorders"
+        return act("fix-roadmap", "", why, errors=ctx["errors"])
     if row is None:
         return act("finished", "", "every item is done")
     st = row["status"]
