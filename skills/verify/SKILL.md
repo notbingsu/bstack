@@ -21,7 +21,7 @@ Scripts live in `scripts/` next to this file. Run them from the project root. `<
 | R7 | The build changes under 500 non-test lines (added + deleted). Files that match `Size ignore:` in the Constraints, as recorded when the item started, such as lockfiles and generated code, are counted apart. A human waiver for the item turns an over-limit result into `WAIVED`, with the human's reason | `scripts/check-size.sh <base> 500 <id>` |
 | R8 | The report has exactly What changed (at most 6 bullets, no code details) and Tradeoffs (at most 3 bullets, each `X over Y: cost`, or `- None`). Its id is a roadmap item with no parts | `scripts/check-report.sh <id>` |
 | R9 | Your verification file has the required shape and every row points at a real, non-empty file in the local evidence directory | `scripts/check-verification.sh <id>` |
-| R10 | `ROADMAP.md` lints clean: sections, ids, statuses, fields, and items in order | `python3 ../run-roadmap/scripts/roadmap.py lint` |
+| R10 | `ROADMAP.md` lints clean: sections, ids, fields, and a reason on every blocked item | `python3 ../run-roadmap/scripts/roadmap.py lint` |
 | R11 | The PR body is a one-minute briefing: at most 40 lines, only the headings Why, What changed, Tradeoffs, Verification in order, none empty | `scripts/check-pr-body.sh <id>` |
 
 Rule IDs are never reused. R1 to R5 are reserved for rules that are parked, not deleted.

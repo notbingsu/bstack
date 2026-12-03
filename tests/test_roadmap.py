@@ -1,0 +1,163 @@
+"""roadmap.py: lint, the few edits it allows, split, init, and atomic writes."""
+import os
+import sys
+import unittest
+
+from helpers import RUN, ROOT, RepoCase, item, pr, roadmap_text
+
+ONE = roadmap_text(item("1", "First", "- Why: because\n"))
+
+
+class Lint(RepoCase):
+    def lint(self, text):
+        self.write("ROADMAP.md", text)
+        return self.rm("lint")
+
+    def test_an_item_needs_only_a_done_when(self):
+        self.repo_setup()
+        self.assertEqual(self.lint(ONE).returncode, 0)
+
+    def test_errors_name_the_problem(self):
+        self.repo_setup()
+        cases = [
+            (roadmap_text("### [1] A\n- Status: doing-ish\n- Done when: x\n"), "bad Status"),
+            (roadmap_text("### [1] A\n- Status: blocked\n- Done when: x\n"), "blocked but Notes does not say why"),
+            (roadmap_text("### [1] A\n- Why: x\n"), "no 'Done when'"),
+            (roadmap_text(item("1", "A") + "\n" + item("1", "B")), "duplicate id"),
+            (roadmap_text(item("1.1", "Part")), "no parent item"),
+            (ONE.replace("## Inbox\n\n", ""), "sections must be exactly"),
+            (ONE.replace("- Review: human", "- Stack: x"), "Review: human"),
+        ]
+        for text, expect in cases:
+            p = self.lint(text)
+            self.assertEqual(p.returncode, 1, expect)
+            self.assertIn(expect, p.stdout)
+
+    def test_a_roadmap_written_by_the_old_bstack_still_lints(self):
+        # Before: a done item without a PR, or a later item ahead of an earlier one, was an error. Git decides now.
+        self.repo_setup()
+        old = "- Status: review\n- Base: main @ 835d927\n- PR: https://github.com/a/b/pull/1\n"
+        text = roadmap_text(item("1", "A", old) + "\n" + item("2", "B", "- Status: done\n"))
+        self.assertEqual(self.lint(text).returncode, 0)
+
+    def test_comments_are_never_parsed(self):
+        self.repo_setup()
+        text = ONE.replace("## Items\n\n", "## Items\n\n<!--\n### [9] Example\n- Status: bogus\n-->\n")
+        self.assertEqual(self.lint(text).returncode, 0)
+
+
+class Edits(RepoCase):
+    def test_blocked_needs_a_reason_and_todo_unblocks(self):
+        self.repo_setup(roadmap=ONE)
+        p = self.rm("set", "1", "status", "blocked")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("would leave the roadmap invalid", p.stdout)
+        self.assertEqual(self.read("ROADMAP.md"), ONE, "a refused edit changes nothing")
+        self.assertEqual(self.rm("note", "1", "needs a design call").returncode, 0)
+        self.assertEqual(self.rm("set", "1", "status", "blocked").returncode, 0)
+        self.assertEqual(self.rm("get", "1", "status").stdout.strip(), "blocked")
+        self.assertEqual(self.rm("set", "1", "status", "todo").returncode, 0)
+        self.assertEqual(self.rm("get", "1", "status").stdout.strip(), "todo")
+
+    def test_note_appends_a_line_and_keeps_the_file_valid(self):
+        self.repo_setup(roadmap=ONE)
+        self.rm("note", "1", "first")
+        self.rm("note", "1", "second")
+        self.assertEqual(self.rm("get", "1", "notes").stdout.strip(), "first - second")
+        self.assertEqual(self.rm("lint").returncode, 0)
+
+    def test_set_single_line_fields_only(self):
+        self.repo_setup(roadmap=ONE)
+        self.assertEqual(self.rm("set", "1", "why", "new why").returncode, 0)
+        self.assertEqual(self.rm("get", "1", "why").stdout.strip(), "new why")
+        self.assertEqual(self.rm("set", "1", "why", "two\nlines").returncode, 2)
+        self.assertEqual(self.rm("set", "1", "colour", "red").returncode, 2)
+        self.assertEqual(self.rm("get", "9", "why").returncode, 2)
+
+    def test_a_failed_write_leaves_the_file_whole_and_no_temp_file(self):
+        self.repo_setup(roadmap=ONE)
+        sys.path.insert(0, RUN)
+        try:
+            import roadmap
+        finally:
+            sys.path.remove(RUN)
+        stray = lambda: [f for f in os.listdir(self.dir) if f.startswith(".roadmap-")]
+        real = os.replace
+
+        def boom(*a):
+            raise OSError("disk full")
+
+        os.replace = boom
+        try:
+            with self.assertRaises(OSError):
+                roadmap.write_atomic(self.path("ROADMAP.md"), "partial")
+        finally:
+            os.replace = real
+        self.assertEqual(self.read("ROADMAP.md"), ONE)
+        self.assertEqual(stray(), [])
+        roadmap.write_atomic(self.path("ROADMAP.md"), "whole")
+        self.assertEqual(self.read("ROADMAP.md"), "whole")
+        self.assertEqual(stray(), [])
+
+
+class Split(RepoCase):
+    def split(self, id_="1"):
+        return self.rm("split", id_, "Part a", "does a", "Part b", "does b")
+
+    def test_split_makes_a_container_and_next_takes_the_first_part(self):
+        self.repo_setup(roadmap=ONE)
+        p = self.split()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.rm("lint").returncode, 0)
+        text = self.read("ROADMAP.md")
+        self.assertIn("### [1.1] Part a\n- Done when: does a", text)
+        self.assertNotIn("Status: todo", text, "parts carry no stored status")
+        self.assertIn("split into [1.1], [1.2]", self.rm("get", "1", "notes").stdout)
+        self.assertEqual(self.rm("next").stdout.split("\t")[:3], ["1.1", "todo", "Part a"])
+        self.assertEqual(self.rm("get", "1", "status").stdout.strip(), "", "a container has no state of its own")
+
+    def test_split_refuses_a_done_or_already_split_or_in_review_item(self):
+        text = roadmap_text(item("1", "A") + "\n" + item("2", "B", "- Status: done\n") + "\n" + item("3", "C"))
+        self.repo_setup(roadmap=text)
+        self.assertIn("only a todo or doing item", self.split("2").stdout)
+        self.assertEqual(self.split("3").returncode, 0)
+        self.assertIn("already has parts", self.split("3").stdout)
+        self.git("branch", "bstack/1-a")
+        self.set_gh({"prs": {"bstack/1-a": [pr(1, branch="bstack/1-a")]}})
+        self.assertIn("only a todo or doing item", self.split("1").stdout)
+
+    def test_split_needs_two_parts(self):
+        self.repo_setup(roadmap=ONE)
+        self.assertEqual(self.rm("split", "1", "only", "one").returncode, 2)
+
+
+class Init(RepoCase):
+    def test_init_writes_a_roadmap_that_lints_and_never_overwrites(self):
+        self.repo_setup()
+        p = self.rm("init", "--goal", "Ship it", "--stack", "python", "--check", "pytest", "--size-ignore", "uv.lock", "--inbox", "no CI found")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        text = self.read("ROADMAP.md")
+        for want in ("Ship it", "- Stack: python", "- Check: pytest", "- Size ignore: uv.lock", "- no CI found"):
+            self.assertIn(want, text)
+        self.assertEqual(self.rm("lint").returncode, 0)
+        self.assertEqual(self.rm("size-ignore").stdout.strip(), "uv.lock")
+        again = self.rm("init", "--goal", "Other")
+        self.assertEqual(again.returncode, 1)
+        self.assertIn("already exists", again.stdout)
+        self.assertIn("Ship it", self.read("ROADMAP.md"))
+
+    def test_init_needs_a_goal_and_rejects_a_comma_in_size_ignore(self):
+        self.repo_setup()
+        self.assertEqual(self.rm("init").returncode, 2)
+        self.assertEqual(self.rm("init", "--goal", "g", "--size-ignore", "a,b").returncode, 2)
+        self.assertFalse(os.path.exists(self.path("ROADMAP.md")))
+
+    def test_the_template_in_the_plugin_lints(self):
+        self.repo_setup()
+        with open(os.path.join(ROOT, "templates", "ROADMAP.md")) as f:
+            self.write("ROADMAP.md", f.read().replace("One or two sentences: what this project is and what \"finished\" looks like.", "A goal."))
+        self.assertEqual(self.rm("lint").returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -11,6 +11,8 @@ bstack is a Claude Code plugin that holds my taste, writing style, verification 
 - Review: human   <!-- human | auto (auto is reserved, not built yet) -->
 - Skills and agents are markdown. Checks are bash scripts. Each script is tested in a scratch git repo before it is relied on.
 - `claude plugin validate .` passes.
+- Check: python3 -m unittest discover -s tests
+- Status is read from git, never stored in an item. `Tracker:` defaults to git until a Linear or Notion connector exists.
 - The builder never reads the verifier's rules, and the verifier never reads the taste.
 
 ## Items
@@ -49,6 +51,8 @@ Not on the roadmap. Agents do not work these. Move a line up into Items yourself
 - [ ] Stacked PRs, so the next item can start before the previous PR is merged.
 
 **Plugin**
-- [ ] Automated tests for the scripts and `roadmap.py`, using scratch git repos and a stub `gh`, so they stop being manual.
+- [ ] Bind `verification.md` to the HEAD SHA it ran against, so `open-pr.sh` refuses evidence that predates the last commit.
+- [ ] Tests for `survey.py`, `setup.py`, `trace.sh` and `run-unattended.sh` in the same scratch-repo style as `tests/`.
+- [ ] Persist the verifier round count, so a new session does not restart the 3-round limit.
 - [ ] Run the whole loop once on a real project and real GitHub.
 - [ ] Add `reflect` and `correct` skills that turn repeated failures into rules.

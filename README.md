@@ -15,7 +15,7 @@ ROADMAP.md  ->  builder  ->  verifier  ->  PR for you  ->  you merge  ->  next i
 - **The builder** reads your taste (`bstack:taste`) and nothing about the checks. It makes the smallest change that meets the item's `Done when`, and writes a short build report: What changed and Tradeoffs.
 - **The verifier** is a fresh agent that reads only the rules (`bstack:verify`), never the taste. It runs the rules and the project's checks, saves the raw output locally, and writes a short Verification section.
 - **The PR body** is a one-minute briefing of at most 40 lines: Why (from the item), What changed, Tradeoffs, Verification. A script assembles it and rule R11 refuses a longer one. The raw evidence stays on your machine. You review the PR; CI covers whatever CI covers.
-- **Progress lives on the roadmap items.** Finished items stay in the file with their status updated. There is no separate log.
+- **Progress lives in git.** `ROADMAP.md` is only the spec. An item's status, base and PR are read back from its branch and pull request every time, so there is no stored status to go stale, and any checkout or worktree gives the same answer.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ Then, in the project you want to work on:
 
 1. Run `/bstack:setup`. It checks that `git`, `origin` and your GitHub login and push access work, walks you through any fix, and lists integrations that are planned but not built yet. Keep the working tree clean.
 2. Run `/bstack:run-roadmap`. With no `ROADMAP.md`, bstack surveys the repo and creates one for you (see below), then stops so you can read it.
-3. Read the Constraints it wrote, fix anything wrong, and add your first item. Each item needs a `Status` and a checkable `Done when`.
+3. Read the Constraints it wrote, fix anything wrong, and add your first item. Each item needs a checkable `Done when`.
 4. Run `/bstack:run-roadmap` again.
 
 Check the file any time with `python3 skills/run-roadmap/scripts/roadmap.py lint`.
@@ -110,22 +110,32 @@ One file, read top to bottom. Items look like this:
 - Why: one line on what this unlocks
 - Done when: a checkable predicate
 - Verify: `command that exits 0` (optional)
-- Base:        <- bstack fills in
-- PR:          <- bstack fills in
-- Notes:       <- bstack fills in
+- Notes: (optional) anything you want the builder to know
 ```
 
-- **Statuses:** `todo` → `doing` → `review` (PR open) → `done` (PR merged), or `blocked`. A blocked item stops the run until you set it back to `todo`.
+- **Statuses are derived, never stored.** `roadmap.py status` reads them from git and GitHub:
+
+  | Status | What git shows |
+  | --- | --- |
+  | `todo` | no `bstack/<id>-…` branch, or its PR was closed without merging |
+  | `doing` | a branch with no PR yet, or a PR with changes requested after the last push |
+  | `review` | a PR is open |
+  | `done` | the PR merged, or a commit titled `[<id>] …` is on the default branch |
+  | `blocked` | `Status: blocked` in the file, with `Notes` saying why. Set it back to `todo` to unblock |
+
+  Only `blocked`, and `Status: done` as a manual pin, live in the file, because git cannot know them. Any other `Status` left in an older roadmap is ignored.
+- **`Tracker:`** in Constraints defaults to `git`. `linear` and `notion` are not built, so they fall back to git with a warning.
+- **No GitHub?** With no `origin`, or `gh` missing or logged out, status comes from git alone and a `WARN` says so. A merged PR is still found by its commit title. An open or closed PR is not visible.
 - **Order matters.** Items run in file order, and an item cannot start until the one before it is merged.
 - **Size.** A build must stay under 500 non-test lines. A bigger item is split into parts `[3.1]`, `[3.2]` before it starts. Splitting is the default. If it would only add complexity, the run pauses at the failed size rule and asks you to split or waive, and for a waiver you give the reason. The waiver covers only that item, and the PR shows it with your reason. With nobody to ask, such as a `/loop` tick, the item is marked `blocked`, and nothing is waived.
 - **Parked** at the bottom is never worked. You move lines up into Items when you choose.
-- **Only `roadmap.py` changes an item's fields.** It refuses invalid moves, and refuses an edit that would leave the file invalid.
+- **Only `roadmap.py` changes an item's fields.** It refuses an edit that would leave the file invalid, and writes by replacing the file whole, so a crash cannot leave half of one.
 
 ## What bstack writes to your repo
 
 | Path | What | Committed |
 | --- | --- | --- |
-| `ROADMAP.md` | status, `Base`, `PR`, `Notes`, splits | yes, in the PR |
+| `ROADMAP.md` | splits, `Notes`, `blocked`. Never status, `Base` or `PR` | only if you commit it. Edits you leave dirty ride into the next PR |
 | `.bstack/reports/<id>.md` | the build report | yes |
 | `.bstack/evidence/<id>/` | raw check outputs, `verification.md`, `files.txt`, `size-ignore.txt` | no, local only: git ignores it through `.git/info/exclude`, which is never committed |
 | `bstack/<id>-<slug>` | one git branch per item | pushed to `origin` |
@@ -154,13 +164,13 @@ It also runs the project's `Check:` commands and the item's own `Verify:` comman
 | | |
 | --- | --- |
 | `/bstack:setup` | checks and fixes the connections bstack needs, see below |
-| `/bstack:run-roadmap` | the orchestrator: preflight, sync, pick, build, verify, open the PR |
+| `/bstack:run-roadmap` | the orchestrator: preflight, read status, pick, build, verify, open the PR |
 | `/bstack:help` | when you are stuck, see below |
 | `bstack:taste` | your code and writing preferences, read by the builder only |
 | `bstack:verify` | the rules, methods and report shape, read by the verifier only |
 | `bstack:builder`, `bstack:verifier` | the two working subagents |
 | `bstack:initializer` | first-use agent: surveys the repo and creates `ROADMAP.md` |
-| `roadmap.py` | `init`, `lint`, `next`, `get`, `set`, `note`, `split`, `sync` |
+| `roadmap.py` | `init`, `lint`, `status`, `next`, `get`, `feedback`, `set`, `note`, `split` |
 | `survey.py` | read-only facts about a repo, used by the initializer |
 | `setup.py` | the connection checker behind `/bstack:setup`; one JSON file per connector |
 | `start-item.sh`, `snapshot-build.sh`, `open-pr.sh` | clean-tree branch start, the build's file list, the PR |
@@ -178,7 +188,7 @@ It also runs the project's `Check:` commands and the item's own `Verify:` comman
 
 If you are unsure or stuck, type `/bstack:help` and say what you were trying to do. It collects a **trace**, finds where the run stopped, and gives you the commands to fix it.
 
-The trace is one text file in `.git/bstack/`. It holds tool versions, the git state (branch, status, last commits, remotes), the output of `roadmap.py lint`, `next` and `sync --dry-run`, the roadmap items that are not done, and the checks on the current item's report. Tokens, keys, bearer headers, credentials in URLs and your home path are redacted before it is written.
+The trace is one text file in `.git/bstack/`. It holds tool versions, the git state (branch, status, last commits, remotes), the output of `roadmap.py lint`, `next` and `status`, the roadmap items that are not done, and the checks on the current item's report. Tokens, keys, bearer headers, credentials in URLs and your home path are redacted before it is written.
 
 It never reads source files, `.env` files or your Claude Code transcripts. Open the file and read it before you share it anywhere. If the trace does not explain the problem, `/bstack:help` can draft a bug report for you to review and file yourself. It never files one on its own.
 
@@ -186,7 +196,7 @@ It never reads source files, `.env` files or your Claude Code transcripts. Open 
 
 Early, version 0.0.1. Honest limits:
 
-- Every script was tested in scratch git repos, and `sync` and `open-pr.sh` against a stub `gh`. **Nothing has run against real GitHub yet, and there is no automated test suite.**
+- The scripts have an automated test suite (`python3 -m unittest discover -s tests`, standard library only) that runs them in scratch git repos against a stub `gh`. **Nothing has run against real GitHub yet.** The orchestrator's prose, and the builder and verifier agents, are not covered by it.
 - The verifier's independence is a convention. It has `Bash`, so a prompt, not a sandbox, stops it editing code.
 - PRs are not stacked. The next item waits for the previous merge.
 - No fully automated review mode. A human merges every PR.

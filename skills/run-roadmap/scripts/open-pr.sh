@@ -4,7 +4,8 @@
 # The evidence stays local in .bstack/evidence/<id>/ (git ignores it) and is never committed.
 # The PR body is rendered by render-pr-body.sh (Why, the report, Verification) and must pass R11. Never merges.
 # usage: open-pr.sh <item-id> [--dry-run]
-# The PR opens against the branch in the item's Base field ("main @ <sha>" means main). BASE_BRANCH overrides it, for a human only:
+# The PR opens against the item's base branch, which roadmap.py derives from git (the default branch, or the PR's own base).
+# Nothing is written to ROADMAP.md: status, base and PR are read back from git and GitHub. BASE_BRANCH overrides it, for a human only:
 # an env prefix on the command line stops it matching an allowed-command rule, so the orchestrator never uses it.
 set -eu
 id=${1:?usage: open-pr.sh <item-id> [--dry-run]}; dry=${2:-}
@@ -16,7 +17,6 @@ case "$branch" in "bstack/$id"|"bstack/$id-"*) ;; *) echo "ERROR: not on this it
 for f in "$rpt" "$ver" "$evd/files.txt"; do [ -f "$f" ] || { echo "ERROR: missing $f"; exit 2; }; done
 rm_="python3 $here/roadmap.py"
 $rm_ lint || exit 1
-[ "$($rm_ get "$id" status)" = "review" ] || { echo "ERROR: item [$id] must be 'review' before opening the PR: roadmap.py set $id status review"; exit 1; }
 bash "$verify/check-report.sh" "$id" || exit 1
 bash "$verify/check-verification.sh" "$id" || exit 1
 bash "$verify/check-pr-body.sh" "$id" || exit 1
@@ -54,11 +54,4 @@ if [ -n "$(open_url)" ]; then
 else
   gh pr create -R "$repo" --head "$branch" --title "$title" --body-file "$body" ${args[@]+"${args[@]}"} >/dev/null
 fi
-url=$(open_url)
-
-# Record the PR on the item and push it, so the PR carries it and the tree stays clean.
-if [ "$($rm_ get "$id" pr)" != "$url" ]; then
-  $rm_ set "$id" pr "$url"
-  git add ROADMAP.md && git commit -q -m "[$id] record PR" && git push -q origin "$branch"
-fi
-echo "$url"
+echo "$(open_url)"
