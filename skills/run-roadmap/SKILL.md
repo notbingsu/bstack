@@ -16,7 +16,7 @@ When there is no `ROADMAP.md`, set the project up. bstack does not change per re
 1. Spawn `bstack:initializer` with the plugin path. If you know what the project is, include it as the goal.
 2. If it replies `NEEDS GOAL`, the repo is empty. Ask the human one question, what they are building in one line, then spawn it again with that line.
 3. Show the human its reply verbatim, in particular the Constraints it wrote and the `Please check` list. The `Never run` and `Never read` lines protect real accounts and secrets, so ask the human to read them.
-4. Stop. There are no items yet. Tell the human to add the first item, or to fix the Constraints, and then run this skill again. Do not start any work and do not commit the new file. Tell them to check the `Size ignore` line before the first item, because the size rule uses the list as it stands when an item starts.
+4. Stop. There are no items yet. Tell the human to add the first item (`/bstack:add-item` turns a description into one), or to fix the Constraints, and then run this skill again. Do not start any work and do not commit the new file. Tell them to check the `Size ignore` line before the first item, because the size rule uses the list as it stands when an item starts.
 
 ## State lives in git
 
@@ -87,7 +87,7 @@ A verification verdict of `FAIL` is not retried forever: the third in a row bloc
 - Never merge a PR, and never start an item before the previous item's PR is merged. The next item builds on it.
 - Nothing marks an item `done`. It is read from a merged PR, or from the commit that landed it. `Status: done` in the file is a pin only the human writes.
 - Out-of-scope discoveries go to Inbox as new lines. Do not detour unless they block the item.
-- Never move anything from Parked or Inbox into Items. Only the human does that.
+- Never move anything from Parked or Inbox into Items, and never add an item yourself. Only the human does that, through `/bstack:add-item`, which confirms every item with them first.
 - Change items only through `roadmap.py`, splits included. Never edit the file by hand. Never write `Status`, `Base` or `PR` into an item.
 
 ## Final reply

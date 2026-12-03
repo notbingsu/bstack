@@ -17,6 +17,9 @@ usage: roadmap.py [--file ROADMAP.md] <command>
   feedback <id>              print the review comments added to the PR since its last push, one per line
   set  <id> <field> <value>  set a single-line field. Status can only be set to blocked or todo (todo unblocks)
   note <id> <text>           append a line to Notes
+  add --title T --done-when D [--why W] [--verify CMD] [--notes N] [--after ID] [--dry-run]
+                             append a new item to Items (or right after item ID and its parts), with the next free id. Prints the id.
+                             --dry-run prints the exact text that would be written and writes nothing
   split <id> <title> <done-when> <title> <done-when> ...
                              turn an unstarted item into a container with 2+ parts, [id.1], [id.2] ...
   init --goal TEXT [--stack TEXT] [--check CMD]... [--size-ignore PATTERN]... [--never-run TEXT]... [--never-read TEXT]...
@@ -273,6 +276,71 @@ def save(path, old_text, new_lines):
     write_atomic(path, new_text)
 
 
+# ---- add: a new item, written the one way the file stays valid ---------------------------------------------
+
+ADD_FLAGS = {"--title": "title", "--done-when": "done", "--why": "why", "--verify": "verify", "--notes": "notes", "--after": "after"}
+
+
+def run_add(path, text, argv):
+    dry = "--dry-run" in argv
+    argv = [a for a in argv if a != "--dry-run"]
+    vals = {}
+    i = 0
+    while i < len(argv):
+        if argv[i] not in ADD_FLAGS or i + 1 >= len(argv) or ADD_FLAGS[argv[i]] in vals:
+            print("ERROR: bad, repeated or incomplete flag %r. See --help." % argv[i], file=sys.stderr)
+            return 2
+        vals[ADD_FLAGS[argv[i]]] = argv[i + 1].strip()
+        i += 2
+    for key, flag in (("title", "--title"), ("done", "--done-when")):
+        if not vals.get(key):
+            print("ERROR: add needs %s, a non-empty single line" % flag, file=sys.stderr)
+            return 2
+    if any("\n" in v for v in vals.values()):
+        print("ERROR: every value must be a single line", file=sys.stderr)
+        return 2
+    errors, *_ = lint_text(text)
+    if errors:
+        show(path, errors)
+        return 1
+    lines, mask, sections, span, items, _ = parse(text)
+    if "Items" not in span:
+        print("ERROR: no ## Items section", file=sys.stderr)
+        return 1
+    top = [int(it.id.split(".")[0]) for it in items if ID_RE.match(it.id)]
+    new_id = str(max(top or [0]) + 1)
+    lo, hi = span["Items"]
+    at = hi
+    if vals.get("after"):
+        anchor = find(items, vals["after"])
+        mine = [it for it in items if it.id == anchor.id or it.id.startswith(anchor.id + ".")]
+        at = max(item_range(lines, items, it)[1] for it in mine)
+    while at > lo + 1 and not lines[at - 1].strip():
+        at -= 1
+    verify = vals.get("verify", "")
+    if verify and "`" not in verify:
+        verify = "`%s`" % verify
+    block = ["", "### [%s] %s" % (new_id, vals["title"])]
+    for label, key in (("Why", "why"), ("Done when", "done"), ("Verify", "verify"), ("Notes", "notes")):
+        value = verify if key == "verify" else vals.get(key, "")
+        if value:
+            block.append("- %s: %s" % (label, value))
+    lines[at:at] = block
+    if dry:
+        fresh = [e for e in lint_text("\n".join(lines))[0] if e not in errors]
+        if fresh:
+            print("REFUSED: this item would leave the roadmap invalid:")
+            show(path, fresh)
+            return 1
+        where = ("right after [%s]" % vals["after"]) if vals.get("after") else "at the end of Items"
+        print("would add [%s] %s, %s. Nothing was written:" % (new_id, vals["title"], where))
+        print("\n".join(block[1:]))
+        return 0
+    save(path, text, lines)
+    print("added [%s] %s" % (new_id, vals["title"]))
+    return 0
+
+
 # ---- derived status ------------------------------------------------------------------------------------------
 
 def tracker(text):
@@ -509,6 +577,9 @@ def main(argv):
         put_field(lines, items, it, name, value)
         save(path, text, lines)
         return 0
+
+    if cmd == "add":
+        return run_add(path, text, args)
 
     if cmd == "note" and len(args) == 2:
         it, note = find(items, args[0]), args[1].strip()
