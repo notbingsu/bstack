@@ -79,6 +79,7 @@ A verification verdict of `FAIL` is not retried forever: the third in a row bloc
 **3. Waiting.**
 
 - **One pass (default).** Report the PR URLs awaiting review and stop. The next pass starts at Refresh and moves on to the next undone item.
+- **Unattended.** `scripts/run-unattended.sh --watch` does the waiting outside the model: it polls `next-action` and starts a pass only for a rework or the next item. A pass started that way still ends at `wait-review`.
 - **Long-running.** If the human asked you to keep going, or a `/loop` tick runs this skill, do not stop at `wait-review`. Re-run a pass on an interval, about every 20 to 30 minutes while a PR is open. End the loop when every item is `done`, or when the first undone item is `blocked`.
 
 ## Rules
