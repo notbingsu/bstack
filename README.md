@@ -80,6 +80,21 @@ A plugin cannot grant permissions, so the builder, verifier and initializer ask 
 - **denies PR merges and force pushes**, and allows only git, `gh`, python3, bash, this plugin's scripts, your `Check:` lines and a few read-only tools
 - **logs every run** in `.git/bstack/runs/<time>/` and prints the result, the cost and the final reply at the end
 
+### Watching a PR through review and merge
+
+One pass stops at `wait-review`. Add `--watch` to keep going until the roadmap is finished:
+
+```
+run-unattended.sh --watch [--interval SECONDS] [--max-hours N]
+```
+
+Between passes it asks `roadmap.py next-action` every `--interval` seconds (default 300, minimum 60). That reads git and GitHub and makes no model call. A model pass starts only when there is work:
+
+- **Changes requested after the last push:** a rework pass, with the review comments in its prompt (shown in the log as `passing N review comment(s) to the builder`).
+- **The PR merged:** a pass that begins the next item.
+
+It exits 0 when every item is done. It exits 1 on `blocked`, `block` or `fix-roadmap`, when the cap is spent, when `--max-hours` passes, when a pass fails, or when a pass leaves the state unchanged. The cap covers all passes together, and each pass gets only what is left. It never runs `gh pr merge`. Polling every 5 minutes costs about 1 to 2 `gh` calls per poll against GitHub's 5,000 an hour, and a review waits at most 5 minutes to be seen.
+
 What the cap does not do:
 
 - **It does not limit an interactive session.** Claude Code has no budget flag there, and a plugin cannot add one. Your own plan limits and `/cost` are the control.
@@ -184,7 +199,7 @@ It also runs the project's `Check:` commands and the item's own `Verify:` comman
 | `start-item.sh`, `snapshot-build.sh`, `open-pr.sh` | clean-tree branch start, the build's file list, the PR |
 | `waive-size.sh` | for you, never the orchestrator: records your waiver of the size rule for one item, with your reason |
 | `seal-evidence.sh`, `restore-evidence.sh` | tie the verification to the build it checked, and share it between worktrees, see below |
-| `run-unattended.sh` | runs the roadmap headless under your cost cap and fixed guardrails, and logs the run |
+| `run-unattended.sh` | runs the roadmap headless under your cost cap and fixed guardrails, and logs the run. `--watch` keeps going through review and merge |
 
 ## Make it yours
 
